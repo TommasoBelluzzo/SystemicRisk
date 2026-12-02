@@ -77,7 +77,7 @@ If you found it useful to you, please consider making a donation to support its 
 
 ## Requirements
 
-The minimum required `MATLAB` version is `R2014b`. In addition, the following products and toolboxes must be installed in order to properly execute the script:
+The minimum required `MATLAB` version is `R2022b`. In addition, the following products and toolboxes must be installed in order to properly execute the script:
 
 * Computer Vision System Toolbox
 * Curve Fitting Toolbox

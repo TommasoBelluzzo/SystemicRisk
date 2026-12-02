@@ -1,0 +1,68 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  continuous_integration:
+    name: Continuous Integration (${{ matrix.release }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: true
+      matrix:
+        release: [R2022b, R2023b]
+    steps:
+      - name: Repository Checkout
+        uses: actions/checkout@v7
+      - name: MATLAB Setup
+        uses: matlab-actions/setup-matlab@v3
+        with:
+          release: ${{ matrix.release }}
+          products: Statistics_and_Machine_Learning_Toolbox Optimization_Toolbox
+      - name: Code Analysis
+        uses: matlab-actions/run-build@v3
+        with:
+          tasks: check
+      - name: Tests & Coverage
+        uses: matlab-actions/run-build@v3
+        with:
+          tasks: coverage
+      - name: Coverage Artifact Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: matlab-${{ matrix.release }}
+          path: |
+            build/test-results.xml
+            build/coverage.xml
+          if-no-files-found: error
+          overwrite: true
+  coverage:
+    name: Coverage
+    needs: continuous_integration
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Repository Checkout
+        uses: actions/checkout@v7
+      - name: Coverage Artifact Download
+        uses: actions/download-artifact@v8
+        with:
+          pattern: matlab-*
+          path: coverage/
+          merge-multiple: false
+      - name: Coverage Submission
+        uses: coverallsapp/github-action@v2
+        with:
+          format: cobertura
+          files: coverage/matlab-*/coverage.xml
+          base-path: Core
