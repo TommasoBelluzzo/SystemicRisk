@@ -4,13 +4,14 @@
 % result = A previously validated canonical Cross Entropy result.
 % dataset = The canonical dataset used for execution.
 % settings = The archived Cross Entropy configuration section.
+% plotter = A function handle that safely generates, saves and closes one plot.
 % smoothing_window = The configured smoothing window for plotted series.
 %
 % [NOTES]
 % Presentation fields are reconstructed from archived inputs and saved results.
 % Neither portfolios nor models are re-estimated.
 
-function analyze_cross_entropy_result(result,dataset,settings,smoothing_window)
+function analyze_cross_entropy_result(result,dataset,settings,smoothing_window,plotter)
 
     ds = result;
     [ds.T,ds.N] = size(dataset.Returns);
@@ -63,13 +64,13 @@ function analyze_cross_entropy_result(result,dataset,settings,smoothing_window)
     ds.Indicators = [result.JPoD result.FSI result.PCE];
 
     if (size(ds.Portfolios,1) > 1)
-        safe_plot(@(id)plot_portfolios_coverage(ds,id));
+        plotter(@(id)plot_portfolios_coverage(ds,id));
     end
 
-    safe_plot(@(id)plot_indicators(ds,id,smoothing_window));
-    safe_plot(@(id)plot_dide(ds,id));
-    safe_plot(@(id)plot_sequence_dide(ds,id));
-    safe_plot(@(id)plot_sequence_cojpods(ds,id,smoothing_window));
+    plotter(@(id)plot_indicators(ds,id,smoothing_window));
+    plotter(@(id)plot_dide(ds,id));
+    plotter(@(id)plot_sequence_dide(ds,id));
+    plotter(@(id)plot_sequence_cojpods(ds,id,smoothing_window));
 
 end
 

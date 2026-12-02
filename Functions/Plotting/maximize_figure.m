@@ -25,6 +25,10 @@ function maximize_figure_internal(f)
 
     pause(0.1);
 
+    if (strcmp(f.WindowStyle,'docked'))
+        set(f,'WindowStyle','normal');
+    end
+
     set(f,'WindowState','maximized');
     drawnow();
 

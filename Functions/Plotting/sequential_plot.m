@@ -47,6 +47,10 @@ function sequential_plot_internal(core,id)
     core.Function(subs,core.Data(:,1));
 
     for i = 1:plots
+        set(subs(i),'Tag',sprintf('SystemicRiskSequenceAxes%d',i));
+    end
+
+    for i = 1:plots
         sub = subs(i);
 
         x_label = core.XLabel{i};
@@ -152,7 +156,7 @@ function sequential_plot_internal(core,id)
     setappdata(f,'PlotsAdjustable',core.PlotsAdjustable);
     setappdata(f,'PlotsTitle',core.PlotsTitle);
     setappdata(f,'Offset',1);
-    setappdata(f,'Subs',subs);
+    setappdata(f,'PlotsCount',plots);
 
     figure_title(f,[core.InnerTitle ' - ' core.SequenceTitles{1}]);
 
@@ -335,81 +339,6 @@ function value = validate_field(data,field_name,field_type,field_validator,conte
         end
 
         validateattributes(value,field_type,field_validator,mfilename,field_name);
-    end
-
-end
-
-function draw_time_series(f,offset)
-
-    data = getappdata(f,'Data');
-    fun = getappdata(f,'Function');
-    inner_title = getappdata(f,'InnerTitle');
-    sequence_titles = getappdata(f,'SequenceTitles');
-    plots_adjustable = getappdata(f,'PlotsAdjustable');
-    plots_title = getappdata(f,'PlotsTitle');
-    subs = getappdata(f,'Subs');
-
-    subs_len = numel(subs);
-
-    for i = 1:subs_len
-        sub = subs(i);
-
-        cla(sub);
-        hold(sub,'on');
-    end
-
-    fun(subs,data(:,offset));
-
-    for i = 1:subs_len
-        sub = subs(i);
-
-        hold(sub,'off');
-        t = title(sub,plots_title{i,offset});
-        set(t,'Units','normalized');
-
-        if (plots_adjustable(i))
-            t_position = get(t,'Position');
-            set(t,'Position',[0.4783 t_position(2) t_position(3)]);
-        end
-    end
-
-    figure_title(f,[inner_title ' - ' sequence_titles{offset}]);
-
-end
-
-function switch_time_series(obj,~)
-
-    set(obj,'Enable','off');
-
-    f = get(obj,'Parent');
-
-    direction = get(obj,'String');
-    offset = getappdata(f,'Offset');
-
-    if (strcmp(direction,'Next'))
-        offset = offset + 1;
-        setappdata(f,'Offset',offset);
-
-        obj_other = findobj(f,'String','Previous');
-        set(obj_other,'Enable','on');
-
-        n = getappdata(f,'N');
-        obj_enable = offset < n;
-    else
-        offset = offset - 1;
-        setappdata(f,'Offset',offset);
-
-        obj_other = findobj(f,'String','Next');
-        set(obj_other,'Enable','on');
-
-        obj_enable = offset > 1;
-    end
-
-    draw_time_series(f,offset);
-
-    if (obj_enable)
-        set(obj,'Enable','on');
-        uicontrol(obj);
     end
 
 end

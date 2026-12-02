@@ -4,9 +4,10 @@
 % result = A previously validated canonical Cross Sectional result.
 % dataset = The canonical dataset used for execution.
 % settings = The archived Cross Sectional configuration section.
+% plotter = A function handle that safely generates, saves and closes one plot.
 % smoothing_window = The configured smoothing window for plotted series.
 
-function analyze_cross_sectional_result(result,dataset,settings,smoothing_window)
+function analyze_cross_sectional_result(result,dataset,settings,smoothing_window,plotter)
 
     ds = result;
     [ds.T,ds.N] = size(dataset.Returns);
@@ -29,19 +30,19 @@ function analyze_cross_sectional_result(result,dataset,settings,smoothing_window
         ds.Averages(:,i) = result.(['Average' field]);
     end
 
-    safe_plot(@(id)plot_sequence_other(ds,'Beta',id,smoothing_window));
-    safe_plot(@(id)plot_sequence_other(ds,'VaR',id,smoothing_window));
-    safe_plot(@(id)plot_sequence_other(ds,'ES',id,smoothing_window));
-    safe_plot(@(id)plot_sequence_caviar(ds,id,smoothing_window));
-    safe_plot(@(id)plot_sequence_other(ds,'CoVaR',id,smoothing_window));
-    safe_plot(@(id)plot_sequence_other(ds,'Delta CoVaR',id,smoothing_window));
-    safe_plot(@(id)plot_sequence_other(ds,'MES',id,smoothing_window));
-    safe_plot(@(id)plot_sequence_other(ds,'SES',id,smoothing_window));
-    safe_plot(@(id)plot_sequence_other(ds,'SRISK',id,smoothing_window));
-    safe_plot(@(id)plot_idiosyncratic_averages(ds,id,smoothing_window));
-    safe_plot(@(id)plot_systemic_averages(ds,id,smoothing_window));
-    safe_plot(@(id)plot_correlations(ds,id));
-    safe_plot(@(id)plot_rankings(ds,id));
+    plotter(@(id)plot_sequence_other(ds,'Beta',id,smoothing_window));
+    plotter(@(id)plot_sequence_other(ds,'VaR',id,smoothing_window));
+    plotter(@(id)plot_sequence_other(ds,'ES',id,smoothing_window));
+    plotter(@(id)plot_sequence_caviar(ds,id,smoothing_window));
+    plotter(@(id)plot_sequence_other(ds,'CoVaR',id,smoothing_window));
+    plotter(@(id)plot_sequence_other(ds,'Delta CoVaR',id,smoothing_window));
+    plotter(@(id)plot_sequence_other(ds,'MES',id,smoothing_window));
+    plotter(@(id)plot_sequence_other(ds,'SES',id,smoothing_window));
+    plotter(@(id)plot_sequence_other(ds,'SRISK',id,smoothing_window));
+    plotter(@(id)plot_idiosyncratic_averages(ds,id,smoothing_window));
+    plotter(@(id)plot_systemic_averages(ds,id,smoothing_window));
+    plotter(@(id)plot_correlations(ds,id));
+    plotter(@(id)plot_rankings(ds,id));
 
 end
 
@@ -143,20 +144,40 @@ function [ax,big_ax] = gplotmatrix_stable(f,x,labels)
         setAxesZoomMotion(hz,ax2(i),'horizontal');        
     end
 
-    set(pan(),'ActionPreCallback',@size_changed_callback);
+    for i = 1:n
+        for j = 1:n
+            set(ax1(i,j),'Tag',sprintf('SystemicRiskScatterAxes%d_%d',i,j));
+        end
+    end
+
+    set(f,'CreateFcn',{@configure_scatter_pan,n});
+    configure_scatter_pan(f,[],n);
 
     ax = [ax1; ax2(:).'];
 
-    function size_changed_callback(~,~)
+end
 
-        if (~all(isgraphics(ax1(:))))
-            return;
-        end
+function configure_scatter_pan(f,~,n)
 
-        set(ax1(1:n,1),'YTickLabelMode','auto');
-        set(ax1(n,1:n),'XTickLabelMode','auto');
+    set(pan(f),'ActionPreCallback',{@scatter_pan_callback,n});
 
+end
+
+function scatter_pan_callback(f,event,n)
+
+    if (~isgraphics(f,'figure'))
+        f = ancestor(event.Axes,'figure');
     end
+
+    left = findobj(f,'Type','axes','-regexp','Tag','^SystemicRiskScatterAxes[0-9]+_1$');
+    bottom = findobj(f,'Type','axes','-regexp','Tag',sprintf('^SystemicRiskScatterAxes%d_[0-9]+$',n));
+
+    if (numel(left) ~= n || numel(bottom) ~= n)
+        return;
+    end
+
+    set(left,'YTickLabelMode','auto');
+    set(bottom,'XTickLabelMode','auto');
 
 end
 

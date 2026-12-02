@@ -4,13 +4,14 @@
 % result = A previously validated canonical Regime Switching result.
 % dataset = The canonical dataset used for execution.
 % settings = The archived Regime Switching configuration section.
+% plotter = A function handle that safely generates, saves and closes one plot.
 % smoothing_window = The configured smoothing window for plotted series.
 %
 % [NOTES]
 % Model labels and firm names are reconstructed from the archived inputs.
 % The legacy display format and conditional dispersion quantity are retained.
 
-function analyze_regime_switching_result(result,dataset,settings,smoothing_window)
+function analyze_regime_switching_result(result,dataset,settings,smoothing_window,plotter)
 
     ds = result;
     [ds.T,ds.N] = size(dataset.Returns);
@@ -20,8 +21,8 @@ function analyze_regime_switching_result(result,dataset,settings,smoothing_windo
     ds.Returns = dataset.Returns;
 
     for k = ds.StateCounts
-        safe_plot(@(id)plot_indicators(ds,k,id,smoothing_window));
-        safe_plot(@(id)plot_sequence(ds,k,id,smoothing_window));
+        plotter(@(id)plot_indicators(ds,k,id,smoothing_window));
+        plotter(@(id)plot_sequence(ds,k,id,smoothing_window));
     end
 
 end

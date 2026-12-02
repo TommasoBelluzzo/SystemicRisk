@@ -4,13 +4,14 @@
 % result = A previously validated canonical Default result.
 % dataset = The canonical dataset used for execution.
 % settings = The archived Default configuration section.
+% plotter = A function handle that safely generates, saves and closes one plot.
 % smoothing_window = The configured smoothing window for plotted series.
 %
 % [NOTES]
 % Presentation fields are reconstructed from archived inputs and saved results.
 % No structural or systemic models are re-estimated.
 
-function analyze_default_result(result,dataset,settings,smoothing_window)
+function analyze_default_result(result,dataset,settings,smoothing_window,plotter)
 
     ds = result;
     [ds.T,ds.N] = size(dataset.Returns);
@@ -38,14 +39,14 @@ function analyze_default_result(result,dataset,settings,smoothing_window)
     ds.LabelsIndicators = {['AD2D' op_label] ['AD2C' d2c_label] ['PD2D' op_label] ['PD2C' d2c_label] ['DIP' dip_label] ['SCCA JES' scca_label]};
     ds.Indicators = [result.AverageD2D result.AverageD2C result.PortfolioD2D result.PortfolioD2C result.DIP result.SCCAJES];
 
-    safe_plot(@(id)plot_distances(ds,id,smoothing_window));
-    safe_plot(@(id)plot_sequence(ds,'D2D',id,smoothing_window));
-    safe_plot(@(id)plot_sequence(ds,'D2C',id,smoothing_window));
-    safe_plot(@(id)plot_dip(ds,id,smoothing_window));
-    safe_plot(@(id)plot_scca(ds,id,smoothing_window));
-    safe_plot(@(id)plot_sequence(ds,'SCCA EL',id,smoothing_window));
-    safe_plot(@(id)plot_sequence(ds,'SCCA CL',id,smoothing_window));
-    safe_plot(@(id)plot_rankings(ds,id));
+    plotter(@(id)plot_distances(ds,id,smoothing_window));
+    plotter(@(id)plot_sequence(ds,'D2D',id,smoothing_window));
+    plotter(@(id)plot_sequence(ds,'D2C',id,smoothing_window));
+    plotter(@(id)plot_dip(ds,id,smoothing_window));
+    plotter(@(id)plot_scca(ds,id,smoothing_window));
+    plotter(@(id)plot_sequence(ds,'SCCA EL',id,smoothing_window));
+    plotter(@(id)plot_sequence(ds,'SCCA CL',id,smoothing_window));
+    plotter(@(id)plot_rankings(ds,id));
 
 end
 

@@ -4,13 +4,14 @@
 % result = A previously validated canonical Connectedness result.
 % dataset = The canonical dataset used for execution.
 % settings = The archived Connectedness configuration section.
+% plotter = A function handle that safely generates, saves and closes one plot.
 % smoothing_window = The configured smoothing window for plotted series.
 %
 % [NOTES]
 % Firm labels and group memberships are reconstructed from the archived dataset.
 % The legacy display format is retained during framework migration.
 
-function analyze_connectedness_result(result,dataset,settings,smoothing_window)
+function analyze_connectedness_result(result,dataset,settings,smoothing_window,plotter)
 
     ds = result;
     [ds.T,ds.N] = size(dataset.Returns);
@@ -30,10 +31,10 @@ function analyze_connectedness_result(result,dataset,settings,smoothing_window)
 
     ds.LabelsCentralities = {'Betweenness Centrality' 'Closeness Centrality' 'Degree Centrality' 'Eigenvector Centrality' 'Katz Centrality' 'Clustering Coefficient'};
 
-    safe_plot(@(id)plot_indicators(ds,id,smoothing_window));
-    safe_plot(@(id)plot_network(ds,id));
-    safe_plot(@(id)plot_adjacency_matrix(ds,id));
-    safe_plot(@(id)plot_centralities(ds,id));
+    plotter(@(id)plot_indicators(ds,id,smoothing_window));
+    plotter(@(id)plot_network(ds,id));
+    plotter(@(id)plot_adjacency_matrix(ds,id));
+    plotter(@(id)plot_centralities(ds,id));
 
 end
 

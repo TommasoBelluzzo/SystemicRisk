@@ -4,9 +4,10 @@
 % result = A previously validated canonical Liquidity result.
 % dataset = The canonical dataset used for execution.
 % settings = The archived Liquidity configuration section.
+% plotter = A function handle that safely generates, saves and closes one plot.
 % smoothing_window = The configured smoothing window (unused for Liquidity plots).
 
-function analyze_liquidity_result(result,dataset,settings,smoothing_window) %#ok<INUSD>
+function analyze_liquidity_result(result,dataset,settings,smoothing_window,plotter) %#ok<INUSD>
 
     ds = result;
     [ds.T,ds.N] = size(dataset.Returns);
@@ -48,12 +49,12 @@ function analyze_liquidity_result(result,dataset,settings,smoothing_window) %#ok
         ds.Averages(:,i) = result.(['Average' field]);
     end
 
-    safe_plot(@(id)plot_averages(ds,id));
-    safe_plot(@(id)plot_sequence_other(ds,'HHLR',id));
-    safe_plot(@(id)plot_sequence_illiq(ds,id));
-    safe_plot(@(id)plot_sequence_other(ds,'RIS',id));
-    safe_plot(@(id)plot_sequence_other(ds,'TR',id));
-    safe_plot(@(id)plot_sequence_other(ds,'VR',id));
+    plotter(@(id)plot_averages(ds,id));
+    plotter(@(id)plot_sequence_other(ds,'HHLR',id));
+    plotter(@(id)plot_sequence_illiq(ds,id));
+    plotter(@(id)plot_sequence_other(ds,'RIS',id));
+    plotter(@(id)plot_sequence_other(ds,'TR',id));
+    plotter(@(id)plot_sequence_other(ds,'VR',id));
 
 end
 

@@ -14,7 +14,8 @@
 % Migrated families execute sequentially with a shared execution identity and pool.
 % Each saved execution owns a new directory; existing directories are never reused.
 % The configuration is archived and checked; the preprocessed dataset is saved directly.
-% Cancellation preserves earlier completed family results; failure is rethrown.
+% Dataset analysis precedes computation; completed families are analyzed immediately.
+% Recoverable failures are recorded; cancellation stops the execution.
 
 function [results,results_directory] = execute_measures(configuration,dataset,project_root,configuration_path)
 
@@ -47,15 +48,21 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
         error('SystemicRisk:UnsupportedExecution','Comparison has not yet been migrated to the canonical workflow.');
     end
 
+    validate_analysis_smoothing(configuration,dataset);
+
     settings = configuration.Execution;
     execution = struct();
-    execution.SchemaVersion = 1;
+    execution.SchemaVersion = 2;
     execution.ExecutionSerial = create_execution_serial();
     execution.ExecutionDate = datetime('now','TimeZone','local');
     execution.ExecutionEndDate = NaT('TimeZone',execution.ExecutionDate.TimeZone);
     execution.Status = "running";
     execution.ExpectedFamilies = [families.Identifier];
     execution.CompletedFamilies = strings(1,0);
+    execution.AnalyzedFamilies = strings(1,0);
+    execution.DatasetAnalyzed = false;
+    execution.PlotCounts = struct('Family',{},'Saved',{},'Failed',{});
+    execution.Errors = struct('Family',{},'Stage',{},'Identifier',{},'Message',{},'Stack',{});
     execution.MATLABRelease = string(version('-release'));
     execution.LibraryVersion = string(strtrim(read_utf8_file(fullfile(project_root,'VERSION'))));
 
@@ -88,6 +95,13 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
         % Compute from the preserved inputs, not from the mutable sources.
         configuration = archived_configuration;
         dataset = archived_dataset;
+        analysis_directory = fullfile(results_directory,'analysis');
+        [created,message] = mkdir(analysis_directory);
+
+        if (~created)
+            error('SystemicRisk:InvalidOutputPath','Cannot create the analysis directory: %s',message);
+        end
+
         write_manifest(results_directory,execution);
     catch exception
         % No family result has been published yet. Remove only our new folder.
@@ -105,11 +119,17 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
     RandStream.setGlobalStream(RandStream('mt19937ar','Seed',settings.RandomSeed));
 
     try
+        [counts,errors] = execute_analysis("dataset",analysis_directory, ...
+            @(plotter)analyze_dataset(dataset,configuration.PlotSmoothingWindow,plotter));
+        execution.PlotCounts(end+1) = counts;
+        execution.Errors = [execution.Errors errors];
+        execution.DatasetAnalyzed = counts.Saved > 0;
+        write_manifest(results_directory,execution);
+
         pool = [];
 
         if (settings.Mode == "parallel")
             pool = prepare_parallel_pool(settings.ParallelProfile,settings.Workers);
-
             execution.ParallelProfile = string(pool.Cluster.Profile);
             execution.Workers = pool.NumWorkers;
         else
@@ -120,37 +140,58 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
 
         for i = 1:numel(families)
             family = families(i);
-            [family_result,stopped] = family.Run(dataset,configuration,pool);
+
+            % Task recovery or idle timeout can invalidate the previous pool.
+            if (settings.Mode == "parallel" && (isempty(pool) || ~isvalid(pool) || ~pool.Connected || pool.Busy))
+                try
+                    pool = prepare_parallel_pool(execution.ParallelProfile,execution.Workers);
+                catch exception
+                    execution.Errors(end+1) = record_error(family.Identifier,"computation",exception);
+                    write_manifest(results_directory,execution);
+                    continue;
+                end
+
+                write_manifest(results_directory,execution);
+            end
+
+            try
+                [family_result,stopped] = family.Run(dataset,configuration,pool);
+
+                if (~stopped)
+                    result = struct();
+                    result.SchemaVersion = 1;
+                    result.Family = family.Identifier;
+                    result.ExecutionSerial = execution.ExecutionSerial;
+                    result.ExecutionDate = execution.ExecutionDate;
+                    result.ResultDate = datetime('now','TimeZone',execution.ExecutionDate.TimeZone);
+
+                    fields = fieldnames(family_result);
+
+                    for j = 1:numel(fields)
+                        if (isfield(result,fields{j}))
+                            error('SystemicRisk:InvalidResult','A measure family must not supply common result metadata.');
+                        end
+
+                        result.(fields{j}) = family_result.(fields{j});
+                    end
+
+                    family.Validate(result,dataset,configuration.Measures.(family.Name));
+                end
+            catch exception
+                execution.Errors(end+1) = record_error(family.Identifier,"computation",exception);
+                write_manifest(results_directory,execution);
+                continue;
+            end
 
             if (stopped)
                 execution.Status = "cancelled";
                 execution.ExecutionEndDate = datetime('now','TimeZone',execution.ExecutionDate.TimeZone);
-
                 write_manifest(results_directory,execution);
-
-                warning('MATLAB:SystemicRisk','%s Measures execution was cancelled.',family.Name);
+                fprintf(2,'%s Measures execution was cancelled.\n',family.Name);
                 return;
             end
 
-            result = struct();
-            result.SchemaVersion = 1;
-            result.Family = family.Identifier;
-            result.ExecutionSerial = execution.ExecutionSerial;
-            result.ExecutionDate = execution.ExecutionDate;
-            result.ResultDate = datetime('now','TimeZone',execution.ExecutionDate.TimeZone);
-
-            fields = fieldnames(family_result);
-
-            for j = 1:numel(fields)
-                if (isfield(result,fields{j}))
-                    error('SystemicRisk:InvalidResult','A measure family must not supply common result metadata.');
-                end
-
-                result.(fields{j}) = family_result.(fields{j});
-            end
-
-            family.Validate(result,dataset,configuration.Measures.(family.Name));
-
+            % Persistence failures are fatal infrastructure failures.
             result_path = fullfile(results_directory,family.Identifier + ".mat");
 
             if (isfile(result_path) || isfolder(result_path))
@@ -172,9 +213,28 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
             execution.CompletedFamilies(end+1) = family.Identifier;
 
             write_manifest(results_directory,execution);
+
+            [counts,errors] = execute_analysis(family.Identifier,analysis_directory, ...
+                @(plotter)family.Analyze(result,dataset,configuration.Measures.(family.Name),configuration.PlotSmoothingWindow,plotter));
+            execution.PlotCounts(end+1) = counts;
+            execution.Errors = [execution.Errors errors];
+
+            if (counts.Saved > 0)
+                execution.AnalyzedFamilies(end+1) = family.Identifier;
+            end
+
+            write_manifest(results_directory,execution);
         end
 
-        execution.Status = "completed";
+        if (isempty(execution.CompletedFamilies))
+            execution.Status = "failed";
+        elseif (~execution.DatasetAnalyzed || ~isequal(execution.ExpectedFamilies,execution.CompletedFamilies) || ...
+                ~isequal(execution.CompletedFamilies,execution.AnalyzedFamilies))
+            execution.Status = "partial";
+        else
+            execution.Status = "completed";
+        end
+
         execution.ExecutionEndDate = datetime('now','TimeZone',execution.ExecutionDate.TimeZone);
 
         write_manifest(results_directory,execution);
@@ -183,6 +243,7 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
         execution.ExecutionEndDate = datetime('now','TimeZone',execution.ExecutionDate.TimeZone);
         execution.ErrorIdentifier = string(exception.identifier);
         execution.ErrorMessage = string(exception.message);
+        execution.Errors(end+1) = record_error("","execution",exception,false);
 
         try
             write_manifest(results_directory,execution);
@@ -191,6 +252,51 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
         end
 
         rethrow(exception);
+    end
+
+end
+
+function [counts,errors] = execute_analysis(identifier,directory,analyzer)
+
+    counts = struct('Family',identifier,'Saved',0,'Failed',0);
+    errors = struct('Family',{},'Stage',{},'Identifier',{},'Message',{},'Stack',{});
+    plot_index = 0;
+    rng_state = rng();
+    cleanup_rng = onCleanup(@()rng(rng_state));
+
+    try
+        analyzer(@plot_one);
+    catch exception
+        errors(end+1) = record_error(identifier,"analysis",exception);
+    end
+
+    if (counts.Saved == 0 && isempty(errors))
+        exception = MException('SystemicRisk:AnalysisFailed','The analysis did not produce any saved figures.');
+        errors(end+1) = record_error(identifier,"analysis",exception);
+    end
+
+    function plot_one(handle)
+
+        plot_index = plot_index + 1;
+        [saved,failed] = safe_plot(handle,directory,identifier,plot_index);
+        counts.Saved = counts.Saved + saved;
+        counts.Failed = counts.Failed + failed;
+
+    end
+
+end
+
+function diagnostic = record_error(identifier,stage,exception,report)
+
+    if (nargin < 4)
+        report = true;
+    end
+
+    diagnostic = struct('Family',identifier,'Stage',stage,'Identifier',string(exception.identifier), ...
+        'Message',string(exception.message),'Stack',exception.stack);
+
+    if (report)
+        fprintf(2,'%s (%s): %s\n',identifier,stage,getReport(exception,'Extended','Hyperlinks','on'));
     end
 
 end

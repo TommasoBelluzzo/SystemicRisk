@@ -8,15 +8,10 @@
     "random_seed": 22,
     "show_progress": true
   },
-  "analysis": {
-    "dataset": false,
-    "result_directory": "latest",
-    "smoothing_window": 21
-  },
+  "plot_smoothing_window": 21,
   "measures": {
     "bubbles_detection": {
       "enabled": false,
-      "analyze": false,
       "compare": false,
       "cv_method": "wild_bootstrap",
       "cv_quantile": 0.95,
@@ -26,7 +21,6 @@
     },
     "component": {
       "enabled": true,
-      "analyze": true,
       "compare": false,
       "window_length": 252,
       "catfin_confidence_level": 0.99,
@@ -37,7 +31,6 @@
     },
     "connectedness": {
       "enabled": false,
-      "analyze": false,
       "compare": false,
       "window_length": 252,
       "granger_significance": 0.05,
@@ -46,7 +39,6 @@
     },
     "cross_entropy": {
       "enabled": false,
-      "analyze": false,
       "compare": false,
       "window_length": 252,
       "entity_type": "groups",
@@ -56,7 +48,6 @@
     },
     "cross_quantilogram": {
       "enabled": false,
-      "analyze": false,
       "compare": false,
       "quantile": 0.05,
       "max_lag": 60,
@@ -68,7 +59,6 @@
     },
     "cross_sectional": {
       "enabled": false,
-      "analyze": false,
       "compare": false,
       "confidence_level": 0.95,
       "market_decline": 0.4,
@@ -78,7 +68,6 @@
     },
     "default": {
       "enabled": false,
-      "analyze": false,
       "compare": false,
       "window_length": 252,
       "option_pricing_model": "black_scholes_merton",
@@ -94,7 +83,6 @@
     },
     "liquidity": {
       "enabled": false,
-      "analyze": false,
       "compare": false,
       "long_window_length": 252,
       "medium_window_length": 21,
@@ -106,7 +94,6 @@
     },
     "regime_switching": {
       "enabled": false,
-      "analyze": false,
       "compare": false,
       "two_states": true,
       "three_states": true,
@@ -114,7 +101,6 @@
     },
     "spillover": {
       "enabled": false,
-      "analyze": false,
       "compare": false,
       "window_length": 252,
       "window_step": 10,
@@ -124,7 +110,6 @@
     },
     "tail_dependence": {
       "enabled": false,
-      "analyze": false,
       "compare": false,
       "window_length": 252,
       "tail_fraction": 0.1,
@@ -135,7 +120,6 @@
   },
   "comparison": {
     "enabled": false,
-    "analyze": false,
     "cutoff": 253,
     "granger_weight": 1,
     "logistic_weight": 1,

@@ -31,10 +31,6 @@ function configuration = load_configuration(project_root,configuration_path)
     configuration.Dataset = resolve_path(configuration.Dataset,project_root);
     configuration.OutputDirectory = resolve_path(configuration.OutputDirectory,project_root);
 
-    if (configuration.Analysis.ResultDirectory ~= "latest")
-        configuration.Analysis.ResultDirectory = resolve_path(configuration.Analysis.ResultDirectory,project_root);
-    end
-
 end
 
 %% JSON DECODING
@@ -149,7 +145,7 @@ end
 
 function configuration = validate_configuration(raw,ratio_array)
 
-    validate_fields(raw,{'dataset','output_directory','execution','analysis','comparison','measures'},'configuration');
+    validate_fields(raw,{'dataset','output_directory','execution','plot_smoothing_window','comparison','measures'},'configuration');
 
     configuration = struct();
     configuration.Dataset = validate_text(raw.dataset,'dataset');
@@ -163,15 +159,10 @@ function configuration = validate_configuration(raw,ratio_array)
         'show_progress'    'ShowProgress'    @validate_boolean
     });
 
-    configuration.Analysis = validate_configuration_section(raw.analysis,'analysis',{
-        'dataset'          'Dataset'         @validate_boolean
-        'result_directory' 'ResultDirectory' @validate_text
-        'smoothing_window' 'SmoothingWindow' @validate_configuration_smoothing_window
-    });
+    configuration.PlotSmoothingWindow = validate_configuration_smoothing_window(raw.plot_smoothing_window,'plot_smoothing_window');
 
     common = {
         'enabled' 'Enabled' @validate_boolean
-        'analyze' 'Analyze' @validate_boolean
         'compare' 'Compare' @validate_boolean
     };
 
@@ -290,7 +281,6 @@ function configuration = validate_configuration(raw,ratio_array)
 
     configuration.Comparison = validate_configuration_section(raw.comparison,'comparison',{
         'enabled'                 'Enabled'               @validate_boolean
-        'analyze'                 'Analyze'               @validate_boolean
         'cutoff'                  'Cutoff'                @(v,p)validate_number(v,p,1,Inf,true,false,true)
         'granger_weight'          'GrangerWeight'         @(v,p)validate_number(v,p,0.0,Inf,true,false,false)
         'logistic_weight'         'LogisticWeight'        @(v,p)validate_number(v,p,0.0,Inf,true,false,false)
@@ -360,10 +350,6 @@ function validate_configuration_dependencies(configuration,family_names)
 
     if (regime.Enabled && ~(regime.TwoStates || regime.ThreeStates || regime.FourStates))
         invalid_configuration_value('measures.regime_switching','at least one state count must be selected');
-    end
-
-    if (comparison.Analyze && ~comparison.Enabled)
-        invalid_configuration_value('comparison.analyze','comparison.enabled must be true');
     end
 
     if (~any([comparison.GrangerWeight comparison.LogisticWeight comparison.PredictivePowerWeight comparison.PriceDiscoveryWeight] > 0))

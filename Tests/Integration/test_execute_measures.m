@@ -12,6 +12,8 @@ function setupOnce(test_case)
         fullfile(root,'Core','Models')
         fullfile(root,'Core','Utilities')
         fullfile(root,'Functions','Data')
+        fullfile(root,'Functions','Dataset')
+        fullfile(root,'Functions','Plotting')
         fullfile(root,'Functions','Measures')
         fullfile(root,'Functions','Utilities')
         fullfile(root,'Functions','Validation')
@@ -40,7 +42,6 @@ function setup(test_case)
     raw.dataset = 'source.mat';
     raw.execution.mode = 'serial';
     raw.execution.show_progress = false;
-    raw.measures.component.analyze = false;
     raw.output_directory = 'Output';
     test_case.TestData.Root = root;
     test_case.TestData.Path = fullfile(root,'configuration.json');
@@ -48,6 +49,7 @@ function setup(test_case)
     test_case.TestData.Dataset = load_dataset(dataset_path);
     test_case.TestData.SourceBytes = read_bytes(dataset_path);
     test_case.TestData.Configuration = write_configuration(test_case,raw);
+    install_analysis_fixtures(test_case);
 
 end
 
@@ -71,15 +73,12 @@ end
 function test_analysis_smoothing_window(test_case)
 
     raw = test_case.TestData.Raw;
-    raw.measures.component.analyze = true;
-    raw.analysis.dataset = true;
-    raw.analysis.smoothing_window = 253;
+    raw.plot_smoothing_window = 253;
     test_case.TestData.Raw = raw;
     [configuration,~] = install_component_fixture(test_case,false);
-    [results,directory] = execute(test_case,configuration);
-    verifyTrue(test_case,isfield(results,'Component'));
-    verifyTrue(test_case,isfile(fullfile(directory,'component.mat')));
     verifyError(test_case,@()validate_analysis_smoothing(configuration,test_case.TestData.Dataset),'SystemicRisk:InvalidSmoothingWindow');
+    verifyError(test_case,@()execute(test_case,configuration),'SystemicRisk:InvalidSmoothingWindow');
+    verifyFalse(test_case,isfolder(configuration.OutputDirectory));
 
 end
 
@@ -87,7 +86,8 @@ function test_insufficient_component_sample(test_case)
 
     configuration = test_case.TestData.Configuration;
     rng_before = rng();
-    verifyError(test_case,@()execute(test_case,configuration),'SystemicRisk:InvalidComponentDataset');
+    [results,~] = execute(test_case,configuration);
+    verifyEmpty(test_case,fieldnames(results));
     verifyEqual(test_case,rng(),rng_before);
     verifyEqual(test_case,load_dataset(configuration.Dataset),test_case.TestData.Dataset);
     entries = dir(fullfile(configuration.OutputDirectory,'*','execution.mat'));
@@ -96,12 +96,15 @@ function test_insufficient_component_sample(test_case)
     contents = load(fullfile(directory,'execution.mat'),'execution');
     verifyEqual(test_case,contents.execution.Status,"failed");
     verifyEqual(test_case,contents.execution.LibraryVersion,string(strtrim(fileread(test_case.TestData.VersionPath))));
-    verifyEqual(test_case,contents.execution.ErrorIdentifier,"SystemicRisk:InvalidComponentDataset");
+    errors = contents.execution.Errors;
+    error_index = [errors.Stage] == "computation";
+    verifyEqual(test_case,[errors(error_index).Identifier],"SystemicRisk:InvalidComponentDataset");
+    verifyNotEmpty(test_case,errors(error_index).Stack);
+    verifyEmpty(test_case,contents.execution.CompletedFamilies);
+    verifyEmpty(test_case,contents.execution.AnalyzedFamilies);
     verify_archived_dataset(test_case,directory);
     verifyEqual(test_case,read_bytes(fullfile(directory,'configuration.json')),read_bytes(test_case.TestData.Path));
     verifyFalse(test_case,isfile(fullfile(directory,'component.mat')));
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,"latest",configuration.OutputDirectory),'SystemicRisk:NoCompletedExecution');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:IncompleteExecution');
 
 end
 
@@ -150,8 +153,10 @@ end
 function test_failed_executions_are_distinct(test_case)
 
     configuration = test_case.TestData.Configuration;
-    verifyError(test_case,@()execute(test_case,configuration),'SystemicRisk:InvalidComponentDataset');
-    verifyError(test_case,@()execute(test_case,configuration),'SystemicRisk:InvalidComponentDataset');
+    [results,~] = execute(test_case,configuration);
+    verifyEmpty(test_case,fieldnames(results));
+    [results,~] = execute(test_case,configuration);
+    verifyEmpty(test_case,fieldnames(results));
     entries = dir(fullfile(configuration.OutputDirectory,'*','execution.mat'));
     assertEqual(test_case,numel(entries),2);
     first = load(fullfile(entries(1).folder,'execution.mat'),'execution');
@@ -184,15 +189,21 @@ function test_completed_execution_round_trip(test_case)
     contents = load(configuration.Dataset,'dataset');
     dataset = contents.dataset;
     save(fullfile(directory,'dataset.mat'),'dataset');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidDatasetValue');
+    verifyError(test_case,@()load_dataset(fullfile(directory,'dataset.mat'),true),'SystemicRisk:InvalidDatasetValue');
     dataset = test_case.TestData.Dataset;
     save(fullfile(directory,'dataset.mat'),'dataset','-v7.3');
 
     delete(configuration.Dataset);
     delete(test_case.TestData.Path);
-    [manifest,dataset,archived,loaded,selected] = load_execution(test_case.TestData.Root,"latest",configuration.OutputDirectory);
+    [manifest,dataset,archived,loaded,selected] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,selected,directory);
     verifyEqual(test_case,manifest.Status,"completed");
+    verifyEqual(test_case,manifest.SchemaVersion,2);
+    verifyTrue(test_case,manifest.DatasetAnalyzed);
+    verifyEqual(test_case,manifest.AnalyzedFamilies,"component");
+    verifyEqual(test_case,[manifest.PlotCounts.Saved],[1 1]);
+    verifyEqual(test_case,[manifest.PlotCounts.Failed],[0 0]);
+    verifyEqual(test_case,numel(dir(fullfile(directory,'analysis','*.fig'))),2);
     verifyEqual(test_case,manifest.LibraryVersion,string(strtrim(fileread(test_case.TestData.VersionPath))));
     local_date = datetime('now','TimeZone','local');
     verifyEqual(test_case,manifest.ExecutionDate.TimeZone,local_date.TimeZone);
@@ -206,91 +217,10 @@ function test_completed_execution_round_trip(test_case)
     verifyEqual(test_case,dataset,test_case.TestData.Dataset);
     verifyEqual(test_case,archived,configuration);
     verifyEqual(test_case,loaded,results);
-    relative_directory = fullfile("Archived Results",directory_name);
-    [~,~,~,explicit_results,explicit_directory] = load_execution(test_case.TestData.Root,relative_directory,configuration.OutputDirectory);
-    verifyEqual(test_case,explicit_directory,directory);
-    verifyEqual(test_case,explicit_results,results);
     verifyEqual(test_case,loaded.Component.ExecutionSerial,manifest.ExecutionSerial);
     verifyEqual(test_case,loaded.Component.ExecutionDate,manifest.ExecutionDate);
     verifyTrue(test_case,loaded.Component.ResultDate <= manifest.ExecutionEndDate);
 
-    % Older archives remain readable without assigning current provenance.
-    execution = rmfield(manifest,'LibraryVersion');
-    save(fullfile(directory,'execution.mat'),'execution');
-    [legacy_manifest,~,~,legacy_results] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
-    verifyTrue(test_case,ismissing(legacy_manifest.LibraryVersion));
-    verifyEqual(test_case,legacy_results,results);
-
-    execution = manifest;
-    execution.LibraryVersion = "invalid version";
-    save(fullfile(directory,'execution.mat'),'execution');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidExecution');
-    execution = manifest;
-    save(fullfile(directory,'execution.mat'),'execution');
-
-    % A newer interrupted execution must not replace the latest completed one.
-    execution = manifest;
-    execution.ExecutionSerial = "0123456789abcdef0123456789abcdef";
-    execution.ExecutionDate = manifest.ExecutionEndDate + seconds(1);
-    execution.ExecutionEndDate = NaT('TimeZone',execution.ExecutionDate.TimeZone);
-    execution.Status = "running";
-    execution.CompletedFamilies = strings(1,0);
-    interrupted = fullfile(configuration.OutputDirectory,'interrupted_fixture');
-    mkdir(interrupted);
-    save(fullfile(interrupted,'execution.mat'),'execution');
-    [~,~,~,~,selected] = load_execution(test_case.TestData.Root,"latest",configuration.OutputDirectory);
-    verifyEqual(test_case,selected,directory);
-
-    % An archive created in another time zone remains analyzable.
-    execution = manifest;
-    alternate_zone = 'Pacific/Auckland';
-
-    if (strcmp(manifest.ExecutionDate.TimeZone,alternate_zone))
-        alternate_zone = 'America/New_York';
-    end
-
-    execution.ExecutionDate.TimeZone = alternate_zone;
-    execution.ExecutionEndDate.TimeZone = alternate_zone;
-    result = results.Component;
-    result.ExecutionDate.TimeZone = alternate_zone;
-    result.ResultDate.TimeZone = alternate_zone;
-    save(fullfile(directory,'execution.mat'),'execution');
-    save(fullfile(directory,'component.mat'),'result');
-    [alternate_manifest,~,~,alternate_results] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
-    verifyEqual(test_case,alternate_manifest.ExecutionDate.TimeZone,alternate_zone);
-    verifyEqual(test_case,alternate_results.Component.ResultDate.TimeZone,alternate_zone);
-    verifyTrue(test_case,alternate_manifest.ExecutionDate == manifest.ExecutionDate);
-
-    % Unzoned timestamps are not valid execution metadata.
-    result.ResultDate.TimeZone = '';
-    save(fullfile(directory,'component.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidExecution');
-    result.ResultDate = alternate_results.Component.ResultDate;
-    result.ExecutionSerial = "wrong_execution";
-    save(fullfile(directory,'component.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidExecution');
-
-end
-
-function test_invalid_execution_serial(test_case)
-
-    [configuration,~] = install_component_fixture(test_case,false);
-    [results,directory] = execute(test_case,configuration);
-    contents = load(fullfile(directory,'execution.mat'),'execution');
-    execution = contents.execution;
-    result = results.Component;
-    invalid_serials = ["0123456789abcdef0123456789abcde", ...
-        "0123456789abcdef0123456789abcdef0", ...
-        "0123456789ABCDEF0123456789ABCDEF", ...
-        "0123456789abcdef0123456789abcdeg"];
-
-    for i = 1:numel(invalid_serials)
-        execution.ExecutionSerial = invalid_serials(i);
-        result.ExecutionSerial = invalid_serials(i);
-        save(fullfile(directory,'execution.mat'),'execution');
-        save(fullfile(directory,'component.mat'),'result');
-        verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidExecution');
-    end
 
 end
 
@@ -305,7 +235,7 @@ function test_persisted_result(test_case)
     verifyEqual(test_case,results.Component.CATFIN,fixture_result.CATFIN);
     verifyEqual(test_case,string(fileparts(directory)),configuration.OutputDirectory);
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.Status,"completed");
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -319,7 +249,6 @@ function test_cancelled_execution(test_case)
     contents = load(fullfile(directory,'execution.mat'),'execution');
     verifyEqual(test_case,contents.execution.Status,"cancelled");
     verifyFalse(test_case,isfile(fullfile(directory,'component.mat')));
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,"latest",configuration.OutputDirectory),'SystemicRisk:NoCompletedExecution');
 
 end
 
@@ -351,7 +280,7 @@ function test_connectedness_execution_round_trip(test_case)
     verifyEqual(test_case,read_bytes(fullfile(directory,'configuration.json')),read_bytes(test_case.TestData.Path));
     delete(configuration.Dataset);
     delete(test_case.TestData.Path);
-    [manifest,archived_dataset,archived_configuration,loaded] = load_execution(test_case.TestData.Root,"latest",configuration.OutputDirectory);
+    [manifest,archived_dataset,archived_configuration,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.ExpectedFamilies,"connectedness");
     verifyEqual(test_case,manifest.CompletedFamilies,"connectedness");
     verifyEqual(test_case,manifest.Status,"completed");
@@ -361,7 +290,7 @@ function test_connectedness_execution_round_trip(test_case)
 
     result.AdjacencyMatrices{1} = zeros(2);
     save(fullfile(directory,'connectedness.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidConnectednessResult');
+    verifyError(test_case,@()read_test_execution(test_case.TestData.Root,directory),'SystemicRisk:InvalidConnectednessResult');
 
 end
 
@@ -402,7 +331,7 @@ function test_connectedness_persisted_execution(test_case)
     verifyEqual(test_case,fieldnames(results),{'Connectedness'});
     verifyEqual(test_case,string(fileparts(directory)),configuration.OutputDirectory);
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.Status,"completed");
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -419,38 +348,113 @@ function test_multi_family_execution(test_case)
     verifyEqual(test_case,results.Component.AbsorptionRatio,fixture_result.AbsorptionRatio);
     verifyEqual(test_case,results.Component.ExecutionSerial,results.Connectedness.ExecutionSerial);
     verifyEqual(test_case,results.Component.ExecutionDate,results.Connectedness.ExecutionDate);
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.ExpectedFamilies,["component","connectedness"]);
     verifyEqual(test_case,manifest.CompletedFamilies,manifest.ExpectedFamilies);
     verifyEqual(test_case,manifest.Status,"completed");
     verifyTrue(test_case,isequaln(loaded,results));
-    result = results.Connectedness;
-    result.ExecutionSerial = "0123456789abcdef0123456789abcdef";
-    save(fullfile(directory,'connectedness.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidExecution');
-    delete(fullfile(directory,'connectedness.mat'));
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidExecution');
 
 end
 
 function test_multi_family_failure(test_case)
 
     install_component_fixture(test_case,false);
-    install_connectedness_dataset(test_case,true);
+    install_spillover_dataset(test_case,true);
     raw = test_case.TestData.Raw;
     raw.measures.connectedness.window_length = 252;
     configuration = write_configuration(test_case,raw);
-    verifyError(test_case,@()execute(test_case,configuration),'SystemicRisk:InvalidConnectednessDataset');
-    entries = dir(fullfile(configuration.OutputDirectory,'*','execution.mat'));
-    assertEqual(test_case,numel(entries),1);
-    directory = string(entries(1).folder);
+    [results,directory] = execute(test_case,configuration);
     contents = load(fullfile(directory,'execution.mat'),'execution');
-    verifyEqual(test_case,contents.execution.Status,"failed");
-    verifyEqual(test_case,contents.execution.ExpectedFamilies,["component","connectedness"]);
-    verifyEqual(test_case,contents.execution.CompletedFamilies,"component");
+    execution = contents.execution;
+    verifyEqual(test_case,execution.Status,"partial");
+    verifyEqual(test_case,execution.ExpectedFamilies,["component","connectedness","spillover"]);
+    verifyEqual(test_case,execution.CompletedFamilies,["component","spillover"]);
+    verifyEqual(test_case,execution.AnalyzedFamilies,execution.CompletedFamilies);
+    verifyEqual(test_case,[execution.PlotCounts.Family],["dataset","component","spillover"]);
+    verifyEqual(test_case,fieldnames(results),{'Component';'Spillover'});
     verifyTrue(test_case,isfile(fullfile(directory,'component.mat')));
     verifyFalse(test_case,isfile(fullfile(directory,'connectedness.mat')));
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,"latest",configuration.OutputDirectory),'SystemicRisk:NoCompletedExecution');
+    verifyTrue(test_case,isfile(fullfile(directory,'spillover.mat')));
+    verifyEqual(test_case,[execution.Errors.Identifier],"SystemicRisk:InvalidConnectednessDataset");
+
+end
+
+function test_partial_plot_success(test_case)
+
+    [configuration,~] = install_component_fixture(test_case,false);
+    write_analysis_fixture(test_case,"analyze_component_result", ...
+        ["    plotter(@(~)error('SystemicRisk:TestPlotFailure','Expected plotting failure.'));"; ...
+         "    plotter(@(id)figure('Name','Fixture','Tag',id,'Visible','off'));" ]);
+    clear analyze_component_result;
+    [~,directory] = execute(test_case,configuration);
+    contents = load(fullfile(directory,'execution.mat'),'execution');
+    execution = contents.execution;
+    verifyEqual(test_case,execution.Status,"completed");
+    verifyEqual(test_case,execution.AnalyzedFamilies,"component");
+    counts = execution.PlotCounts([execution.PlotCounts.Family] == "component");
+    verifyEqual(test_case,counts.Saved,1);
+    verifyEqual(test_case,counts.Failed,1);
+    verifyEqual(test_case,numel(dir(fullfile(directory,'analysis','component_*.fig'))),1);
+
+end
+
+function test_analysis_failure_recovery(test_case)
+
+    install_component_fixture(test_case,false);
+    configuration = install_connectedness_dataset(test_case,true);
+    write_analysis_fixture(test_case,"analyze_component_result", ...
+        "    plotter(@(~)error('SystemicRisk:TestPlotFailure','Expected plotting failure.'));");
+    clear analyze_component_result;
+    [results,directory] = execute(test_case,configuration);
+    contents = load(fullfile(directory,'execution.mat'),'execution');
+    execution = contents.execution;
+    verifyEqual(test_case,execution.Status,"partial");
+    verifyEqual(test_case,execution.CompletedFamilies,["component","connectedness"]);
+    verifyEqual(test_case,execution.AnalyzedFamilies,"connectedness");
+    verifyEqual(test_case,fieldnames(results),{'Component';'Connectedness'});
+    verifyEqual(test_case,[execution.PlotCounts.Family],["dataset","component","connectedness"]);
+    verifyEqual(test_case,[execution.PlotCounts.Saved],[1 0 1]);
+    verifyEqual(test_case,[execution.PlotCounts.Failed],[0 1 0]);
+    verifyEqual(test_case,[execution.Errors.Identifier],"SystemicRisk:AnalysisFailed");
+    verifyTrue(test_case,isfile(fullfile(directory,'component.mat')));
+    verifyTrue(test_case,isfile(fullfile(directory,'connectedness.mat')));
+
+end
+
+function test_dataset_analysis_failure_recovery(test_case)
+
+    [configuration,~] = install_component_fixture(test_case,false);
+    write_analysis_fixture(test_case,"analyze_dataset", ...
+        "    error('SystemicRisk:TestDatasetAnalysisFailure','Expected dataset analysis failure.');");
+    clear analyze_dataset;
+    [results,directory] = execute(test_case,configuration);
+    contents = load(fullfile(directory,'execution.mat'),'execution');
+    execution = contents.execution;
+    verifyEqual(test_case,execution.Status,"partial");
+    verifyFalse(test_case,execution.DatasetAnalyzed);
+    verifyEqual(test_case,execution.AnalyzedFamilies,"component");
+    verifyEqual(test_case,fieldnames(results),{'Component'});
+    verifyEqual(test_case,[execution.Errors.Identifier],"SystemicRisk:TestDatasetAnalysisFailure");
+
+end
+
+function test_analysis_order(test_case)
+
+    install_component_fixture(test_case,false);
+    configuration = install_connectedness_dataset(test_case,true);
+    write_analysis_fixture(test_case,"analyze_component_result", ...
+        ["    root = fileparts(fileparts(mfilename('fullpath')));"; ...
+         "    assert(numel(dir(fullfile(root,'Output','*','analysis','dataset_*.fig'))) == 1);"; ...
+         "    assert(numel(dir(fullfile(root,'Output','*','component.mat'))) == 1);"; ...
+         "    assert(isempty(dir(fullfile(root,'Output','*','connectedness.mat'))));"; ...
+         "    plotter(@(id)figure('Name','Fixture','Tag',id,'Visible','off'));" ]);
+    clear analyze_component_result;
+    [~,directory] = execute(test_case,configuration);
+    contents = load(fullfile(directory,'execution.mat'),'execution');
+    execution = contents.execution;
+    verifyEqual(test_case,execution.Status,"completed");
+    verifyTrue(test_case,execution.DatasetAnalyzed);
+    verifyEqual(test_case,execution.AnalyzedFamilies,["component","connectedness"]);
 
 end
 
@@ -475,9 +479,9 @@ function test_multi_family_cancellation(test_case)
     contents = load(fullfile(directory,'execution.mat'),'execution');
     verifyEqual(test_case,contents.execution.Status,"cancelled");
     verifyEqual(test_case,contents.execution.CompletedFamilies,"component");
+    verifyEqual(test_case,contents.execution.AnalyzedFamilies,"component");
     verifyTrue(test_case,isfile(fullfile(directory,'component.mat')));
     verifyFalse(test_case,isfile(fullfile(directory,'connectedness.mat')));
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,"latest",configuration.OutputDirectory),'SystemicRisk:NoCompletedExecution');
 
 end
 
@@ -542,7 +546,7 @@ function test_spillover_execution_round_trip(test_case)
     verifyEqual(test_case,read_bytes(fullfile(directory,'configuration.json')),read_bytes(test_case.TestData.Path));
     delete(configuration.Dataset);
     delete(test_case.TestData.Path);
-    [manifest,archived_dataset,archived_configuration,loaded] = load_execution(test_case.TestData.Root,"latest",configuration.OutputDirectory);
+    [manifest,archived_dataset,archived_configuration,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.ExpectedFamilies,"spillover");
     verifyEqual(test_case,manifest.CompletedFamilies,"spillover");
     verifyEqual(test_case,manifest.Status,"completed");
@@ -553,11 +557,11 @@ function test_spillover_execution_round_trip(test_case)
     original_result = result;
     result.WindowsIndices(end) = 251;
     save(fullfile(directory,'spillover.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidSpilloverResult');
+    verifyError(test_case,@()read_test_execution(test_case.TestData.Root,directory),'SystemicRisk:InvalidSpilloverResult');
     result = original_result;
     result.SpilloversFrom(end,4) = 0;
     save(fullfile(directory,'spillover.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidSpilloverResult');
+    verifyError(test_case,@()read_test_execution(test_case.TestData.Root,directory),'SystemicRisk:InvalidSpilloverResult');
 
 end
 
@@ -575,7 +579,7 @@ function test_spillover_persisted_execution(test_case)
     verifyEqual(test_case,results.Spillover.WindowsIndices,1:252);
     verifyEqual(test_case,string(fileparts(directory)),configuration.OutputDirectory);
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.Status,"completed");
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -604,7 +608,7 @@ function test_spillover_multi_family_execution(test_case)
     assertEqual(test_case,fieldnames(results),{'Component';'Connectedness';'Spillover'});
     verifyEqual(test_case,results.Component.ExecutionSerial,results.Spillover.ExecutionSerial);
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.Spillover.ExecutionSerial);
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.ExpectedFamilies,["component","connectedness","spillover"]);
     verifyEqual(test_case,manifest.CompletedFamilies,manifest.ExpectedFamilies);
     verifyTrue(test_case,isequaln(loaded,results));
@@ -662,7 +666,7 @@ function test_tail_dependence_execution_round_trip(test_case)
     verifyEqual(test_case,read_bytes(fullfile(directory,'configuration.json')),read_bytes(test_case.TestData.Path));
     delete(configuration.Dataset);
     delete(test_case.TestData.Path);
-    [manifest,archived_dataset,archived_configuration,loaded] = load_execution(test_case.TestData.Root,"latest",configuration.OutputDirectory);
+    [manifest,archived_dataset,archived_configuration,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.ExpectedFamilies,"tail_dependence");
     verifyEqual(test_case,manifest.CompletedFamilies,"tail_dependence");
     verifyEqual(test_case,manifest.Status,"completed");
@@ -673,11 +677,11 @@ function test_tail_dependence_execution_round_trip(test_case)
     original_result = result;
     result.FRMLambdas(end,4) = 0;
     save(fullfile(directory,'tail_dependence.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidTailDependenceResult');
+    verifyError(test_case,@()read_test_execution(test_case.TestData.Root,directory),'SystemicRisk:InvalidTailDependenceResult');
     result = original_result;
     result.EffectiveTailWindowLength = 21;
     save(fullfile(directory,'tail_dependence.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidTailDependenceResult');
+    verifyError(test_case,@()read_test_execution(test_case.TestData.Root,directory),'SystemicRisk:InvalidTailDependenceResult');
 
 end
 
@@ -720,7 +724,7 @@ function test_tail_dependence_persisted_execution(test_case)
     verifyTrue(test_case,isequaln(first.TailDependence.FinancialRiskMeter,second.TailDependence.FinancialRiskMeter));
     verifyEqual(test_case,string(fileparts(directory)),configuration.OutputDirectory);
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.Status,"completed");
     verifyTrue(test_case,isequaln(loaded,first));
 
@@ -751,10 +755,8 @@ function test_tail_dependence_multi_family_execution(test_case)
     install_tail_dependence_dataset(test_case,false);
     raw = test_case.TestData.Raw;
     raw.measures.connectedness.enabled = true;
-    raw.measures.connectedness.analyze = false;
     raw.measures.connectedness.window_length = 21;
     raw.measures.spillover.enabled = true;
-    raw.measures.spillover.analyze = false;
     raw.measures.spillover.window_length = 21;
     raw.measures.spillover.var_lags = 1;
     configuration = write_configuration(test_case,raw);
@@ -762,7 +764,7 @@ function test_tail_dependence_multi_family_execution(test_case)
     assertEqual(test_case,fieldnames(results),{'Connectedness';'Spillover';'TailDependence'});
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.TailDependence.ExecutionSerial);
     verifyEqual(test_case,results.Spillover.ExecutionSerial,results.TailDependence.ExecutionSerial);
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.ExpectedFamilies,["connectedness","spillover","tail_dependence"]);
     verifyEqual(test_case,manifest.CompletedFamilies,manifest.ExpectedFamilies);
     verifyTrue(test_case,isequaln(loaded,results));
@@ -796,14 +798,14 @@ function test_cross_quantilogram_execution_round_trip(test_case)
     verifyTrue(test_case,isequaln(reshape(result.CQFullTo(1,1,:),1,3),[cq ci]));
     clear cleanup_stream;
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.CompletedFamilies,"cross_quantilogram");
     verifyTrue(test_case,isequaln(loaded,results));
     verifyTrue(test_case,isfile(fullfile(directory,'cross_quantilogram.mat')));
 
     result.ObservationIndices{4}(end) = 241;
     save(fullfile(directory,'cross_quantilogram.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidCrossQuantilogramResult');
+    verifyError(test_case,@()read_test_execution(test_case.TestData.Root,directory),'SystemicRisk:InvalidCrossQuantilogramResult');
 
 end
 
@@ -822,7 +824,7 @@ function test_cross_quantilogram_persisted_execution(test_case)
     verifyTrue(test_case,isequaln(first.CrossQuantilogram.CQFullFrom,second.CrossQuantilogram.CQFullFrom));
     verifyTrue(test_case,isequaln(first.CrossQuantilogram.CQFullTo,second.CrossQuantilogram.CQFullTo));
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.Status,"completed");
     verifyTrue(test_case,isequaln(loaded,first));
 
@@ -860,13 +862,12 @@ function test_cross_quantilogram_multi_family_execution(test_case)
     install_cross_quantilogram_dataset(test_case,false,"stationary_bootstrap");
     raw = test_case.TestData.Raw;
     raw.measures.connectedness.enabled = true;
-    raw.measures.connectedness.analyze = false;
     raw.measures.connectedness.window_length = 21;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
     assertEqual(test_case,fieldnames(results),{'Connectedness';'CrossQuantilogram'});
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.CrossQuantilogram.ExecutionSerial);
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.ExpectedFamilies,["connectedness","cross_quantilogram"]);
     verifyEqual(test_case,manifest.CompletedFamilies,manifest.ExpectedFamilies);
     verifyTrue(test_case,isequaln(loaded,results));
@@ -918,14 +919,14 @@ function test_regime_switching_execution_round_trip(test_case)
         verifyTrue(test_case,isequaln(result.JointProbabilities(:,j),prod(high,2)));
     end
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.CompletedFamilies,"regime_switching");
     verifyTrue(test_case,isequaln(loaded,results));
     verifyTrue(test_case,isfile(fullfile(directory,'regime_switching.mat')));
 
     result.ConditionalMeans{1,4}(241) = 0;
     save(fullfile(directory,'regime_switching.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidRegimeSwitchingResult');
+    verifyError(test_case,@()read_test_execution(test_case.TestData.Root,directory),'SystemicRisk:InvalidRegimeSwitchingResult');
 
 end
 
@@ -946,7 +947,7 @@ function test_regime_switching_persisted_execution(test_case)
     result.StateCounts = [2 3];
     verifyError(test_case,@()validate_regime_switching_result(result,test_case.TestData.Dataset,configuration.Measures.RegimeSwitching),'SystemicRisk:InvalidRegimeSwitchingResult');
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.Status,"completed");
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -970,13 +971,12 @@ function test_regime_switching_multi_family_execution(test_case)
     install_regime_switching_dataset(test_case,[true false false]);
     raw = test_case.TestData.Raw;
     raw.measures.connectedness.enabled = true;
-    raw.measures.connectedness.analyze = false;
     raw.measures.connectedness.window_length = 21;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
     assertEqual(test_case,fieldnames(results),{'Connectedness';'RegimeSwitching'});
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.RegimeSwitching.ExecutionSerial);
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.ExpectedFamilies,["connectedness","regime_switching"]);
     verifyEqual(test_case,manifest.CompletedFamilies,manifest.ExpectedFamilies);
     verifyTrue(test_case,isequaln(loaded,results));
@@ -1002,14 +1002,14 @@ function test_bubbles_detection_execution_round_trip(test_case)
     expected = sum(result.BUB .* caps,2,'omitnan');
     verifyEqual(test_case,result.BubbleCapitalization,expected);
     verifyEqual(test_case,result.BubbleCapitalizationFraction,expected ./ sum(caps,2,'omitnan'));
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.CompletedFamilies,"bubbles_detection");
     verifyTrue(test_case,isequaln(loaded,results));
     verifyTrue(test_case,isfile(fullfile(directory,'bubbles_detection.mat')));
 
     result.BUB(241,4) = 0;
     save(fullfile(directory,'bubbles_detection.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidBubblesDetectionResult');
+    verifyError(test_case,@()read_test_execution(test_case.TestData.Root,directory),'SystemicRisk:InvalidBubblesDetectionResult');
 
 end
 
@@ -1033,7 +1033,7 @@ function test_bubbles_detection_persisted_execution(test_case)
         verifyTrue(test_case,isequaln(result.(fields{i}),repeat.(fields{i})));
     end
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.Status,"completed");
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -1087,13 +1087,12 @@ function test_bubbles_detection_multi_family_execution(test_case)
     install_bubbles_detection_dataset(test_case);
     raw = test_case.TestData.Raw;
     raw.measures.connectedness.enabled = true;
-    raw.measures.connectedness.analyze = false;
     raw.measures.connectedness.window_length = 21;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
     assertEqual(test_case,fieldnames(results),{'Connectedness';'BubblesDetection'});
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.BubblesDetection.ExecutionSerial);
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.CompletedFamilies,["connectedness","bubbles_detection"]);
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -1130,14 +1129,14 @@ function test_liquidity_execution_round_trip(test_case)
 
     verifyTrue(test_case,all(isfinite(result.RIS(1:240,:)),'all'));
     verifyGreaterThan(test_case,min(result.RIS(1:240,:),[],'all'),0);
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.CompletedFamilies,"liquidity");
     verifyTrue(test_case,isequaln(loaded,results));
     verifyTrue(test_case,isfile(fullfile(directory,'liquidity.mat')));
 
     result.RIS(241,4) = 0;
     save(fullfile(directory,'liquidity.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidLiquidityResult');
+    verifyError(test_case,@()read_test_execution(test_case.TestData.Root,directory),'SystemicRisk:InvalidLiquidityResult');
 
 end
 
@@ -1171,7 +1170,7 @@ function test_liquidity_persisted_execution(test_case)
 
     verifyEqual(test_case,rng(),before);
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.Status,"completed");
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -1225,13 +1224,12 @@ function test_liquidity_multi_family_execution(test_case)
     install_liquidity_dataset(test_case,false,'baseline');
     raw = test_case.TestData.Raw;
     raw.measures.connectedness.enabled = true;
-    raw.measures.connectedness.analyze = false;
     raw.measures.connectedness.window_length = 21;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
     assertEqual(test_case,fieldnames(results),{'Connectedness';'Liquidity'});
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.Liquidity.ExecutionSerial);
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.CompletedFamilies,["connectedness","liquidity"]);
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -1299,13 +1297,13 @@ function test_cross_sectional_execution_round_trip(test_case)
         verifySize(test_case,result.CAViaRIRMF{i},[200 3]);
     end
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.CompletedFamilies,"cross_sectional");
     verifyTrue(test_case,isequaln(loaded,results));
     verifyTrue(test_case,isfile(fullfile(directory,'cross_sectional.mat')));
     result.Beta(241,4) = 0;
     save(fullfile(directory,'cross_sectional.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidCrossSectionalResult');
+    verifyError(test_case,@()read_test_execution(test_case.TestData.Root,directory),'SystemicRisk:InvalidCrossSectionalResult');
 
 end
 
@@ -1335,7 +1333,6 @@ function test_cross_sectional_multi_family_execution(test_case)
     install_cross_sectional_dataset(test_case,false);
     raw = test_case.TestData.Raw;
     raw.measures.connectedness.enabled = true;
-    raw.measures.connectedness.analyze = false;
     raw.measures.connectedness.window_length = 21;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
@@ -1347,7 +1344,7 @@ function test_cross_sectional_multi_family_execution(test_case)
     verifyTrue(test_case,isfile(fullfile(directory,'execution.mat')));
     verifyEqual(test_case,string(fileparts(directory)),configuration.OutputDirectory);
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.Status,"completed");
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -1393,13 +1390,13 @@ function test_cross_entropy_execution_round_trip(test_case)
         verifyTrue(test_case,all(isnan(result.DiDe{i}(:,4))));
     end
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.CompletedFamilies,"cross_entropy");
     verifyTrue(test_case,isequaln(loaded,results));
     verifyTrue(test_case,isfile(fullfile(directory,'cross_entropy.mat')));
     result.PortfolioMembership{1}(1,1) = 2;
     save(fullfile(directory,'cross_entropy.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidCrossEntropyResult');
+    verifyError(test_case,@()read_test_execution(test_case.TestData.Root,directory),'SystemicRisk:InvalidCrossEntropyResult');
 
 end
 
@@ -1502,7 +1499,6 @@ function test_cross_entropy_multi_family_execution(test_case)
     install_cross_entropy_dataset(test_case,'firms','equal','normal');
     raw = test_case.TestData.Raw;
     raw.measures.connectedness.enabled = true;
-    raw.measures.connectedness.analyze = false;
     raw.measures.connectedness.window_length = 21;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
@@ -1512,7 +1508,7 @@ function test_cross_entropy_multi_family_execution(test_case)
     verifyTrue(test_case,isfile(fullfile(directory,'execution.mat')));
     verifyEqual(test_case,string(fileparts(directory)),configuration.OutputDirectory);
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.Status,"completed");
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -1542,13 +1538,13 @@ function test_default_execution_round_trip(test_case)
     verifyTrue(test_case,any(isfinite(result.DIP)));
     verifyTrue(test_case,any(isfinite(result.SCCAJES)));
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.CompletedFamilies,"default");
     verifyTrue(test_case,isequaln(loaded,results));
     verifyTrue(test_case,isfile(fullfile(directory,'default.mat')));
     result.SCCAObservationIndices{4} = (1:240).';
     save(fullfile(directory,'default.mat'),'result');
-    verifyError(test_case,@()load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory),'SystemicRisk:InvalidDefaultResult');
+    verifyError(test_case,@()read_test_execution(test_case.TestData.Root,directory),'SystemicRisk:InvalidDefaultResult');
 
 end
 
@@ -1575,7 +1571,6 @@ function test_default_persisted_execution(test_case)
     raw = test_case.TestData.Raw;
     raw.measures.default.minimum_uniqueness = 0.01;
     raw.measures.connectedness.enabled = true;
-    raw.measures.connectedness.analyze = false;
     raw.measures.connectedness.window_length = 21;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
@@ -1586,7 +1581,7 @@ function test_default_persisted_execution(test_case)
     verifyTrue(test_case,isfile(fullfile(directory,'execution.mat')));
     verifyEqual(test_case,string(fileparts(directory)),configuration.OutputDirectory);
 
-    [manifest,~,~,loaded] = load_execution(test_case.TestData.Root,directory,configuration.OutputDirectory);
+    [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,manifest.Status,"completed");
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -1758,9 +1753,7 @@ function configuration = install_connectedness_dataset(test_case,component)
 
     raw = test_case.TestData.Raw;
     raw.measures.component.enabled = component;
-    raw.measures.component.analyze = false;
     raw.measures.connectedness.enabled = true;
-    raw.measures.connectedness.analyze = false;
     raw.measures.connectedness.window_length = 21;
     test_case.TestData.Raw = raw;
     configuration = write_configuration(test_case,raw);
@@ -1771,12 +1764,9 @@ function configuration = install_spillover_dataset(test_case,component)
 
     raw = test_case.TestData.Raw;
     raw.measures.component.enabled = component;
-    raw.measures.component.analyze = false;
     raw.measures.connectedness.enabled = component;
-    raw.measures.connectedness.analyze = false;
     raw.measures.connectedness.window_length = 21;
     raw.measures.spillover.enabled = true;
-    raw.measures.spillover.analyze = false;
     raw.measures.spillover.window_length = 21;
     raw.measures.spillover.window_step = 10;
     raw.measures.spillover.var_lags = 1;
@@ -1789,9 +1779,7 @@ function configuration = install_tail_dependence_dataset(test_case,state_variabl
 
     raw = test_case.TestData.Raw;
     raw.measures.component.enabled = false;
-    raw.measures.component.analyze = false;
     raw.measures.tail_dependence.enabled = true;
-    raw.measures.tail_dependence.analyze = false;
     raw.measures.tail_dependence.window_length = 21;
     raw.measures.tail_dependence.frm_max_steps = 50;
     test_case.TestData.Raw = raw;
@@ -1807,9 +1795,7 @@ function configuration = install_cross_quantilogram_dataset(test_case,state_vari
 
     raw = test_case.TestData.Raw;
     raw.measures.component.enabled = false;
-    raw.measures.component.analyze = false;
     raw.measures.cross_quantilogram.enabled = true;
-    raw.measures.cross_quantilogram.analyze = false;
     raw.measures.cross_quantilogram.max_lag = 10;
     raw.measures.cross_quantilogram.confidence_method = char(method);
     raw.measures.cross_quantilogram.bootstrap_iterations = 10;
@@ -1827,9 +1813,7 @@ function configuration = install_regime_switching_dataset(test_case,states)
 
     raw = test_case.TestData.Raw;
     raw.measures.component.enabled = false;
-    raw.measures.component.analyze = false;
     raw.measures.regime_switching.enabled = true;
-    raw.measures.regime_switching.analyze = false;
     raw.measures.regime_switching.two_states = states(1);
     raw.measures.regime_switching.three_states = states(2);
     raw.measures.regime_switching.four_states = states(3);
@@ -1842,9 +1826,7 @@ function configuration = install_bubbles_detection_dataset(test_case)
 
     raw = test_case.TestData.Raw;
     raw.measures.component.enabled = false;
-    raw.measures.component.analyze = false;
     raw.measures.bubbles_detection.enabled = true;
-    raw.measures.bubbles_detection.analyze = false;
     raw.measures.bubbles_detection.cv_method = 'wild_bootstrap';
     raw.measures.bubbles_detection.max_lag = 0;
     raw.measures.bubbles_detection.lag_selection = 'fixed';
@@ -1858,9 +1840,7 @@ function configuration = install_liquidity_dataset(test_case,state_variables,mem
 
     raw = test_case.TestData.Raw;
     raw.measures.component.enabled = false;
-    raw.measures.component.analyze = false;
     raw.measures.liquidity.enabled = true;
-    raw.measures.liquidity.analyze = false;
     raw.measures.liquidity.long_window_length = 90;
     raw.measures.liquidity.medium_window_length = 21;
     raw.measures.liquidity.short_window_length = 5;
@@ -1879,9 +1859,7 @@ function configuration = install_cross_sectional_dataset(test_case,state_variabl
 
     raw = test_case.TestData.Raw;
     raw.measures.component.enabled = false;
-    raw.measures.component.analyze = false;
     raw.measures.cross_sectional.enabled = true;
-    raw.measures.cross_sectional.analyze = false;
     raw.measures.cross_sectional.confidence_level = 0.95;
     raw.measures.cross_sectional.liability_roll_months = 3;
     test_case.TestData.Raw = raw;
@@ -1902,9 +1880,7 @@ function configuration = install_cross_entropy_dataset(test_case,entity_type,wei
 
     raw = test_case.TestData.Raw;
     raw.measures.component.enabled = false;
-    raw.measures.component.analyze = false;
     raw.measures.cross_entropy.enabled = true;
-    raw.measures.cross_entropy.analyze = false;
     raw.measures.cross_entropy.window_length = 21;
     raw.measures.cross_entropy.entity_type = entity_type;
     raw.measures.cross_entropy.probability_weighting = weighting;
@@ -1918,9 +1894,7 @@ function configuration = install_default_dataset(test_case)
 
     raw = test_case.TestData.Raw;
     raw.measures.component.enabled = false;
-    raw.measures.component.analyze = false;
     raw.measures.default.enabled = true;
-    raw.measures.default.analyze = false;
     raw.measures.default.window_length = 21;
     raw.measures.default.option_pricing_model = 'black_scholes_merton';
     raw.measures.default.long_short_liabilities_ratio = 3;
@@ -1946,5 +1920,79 @@ end
 function clear_connectedness_runner()
 
     clear run_connectedness;
+
+end
+
+function [execution,dataset,configuration,results,result_directory] = read_test_execution(project_root,result_directory)
+
+    % Read this test's own output directly; there is no production archive loader.
+    contents = load(fullfile(result_directory,'execution.mat'),'execution');
+    execution = contents.execution;
+    dataset = load_dataset(fullfile(result_directory,'dataset.mat'),true);
+    configuration = load_configuration(project_root,fullfile(result_directory,'configuration.json'));
+    families = get_measure_families();
+    results = struct();
+
+    for i = 1:numel(families)
+        family = families(i);
+
+        if (ismember(family.Identifier,execution.CompletedFamilies))
+            contents = load(fullfile(result_directory,family.Identifier + ".mat"),'result');
+            family.Validate(contents.result,dataset,configuration.Measures.(family.Name));
+            results.(family.Name) = contents.result;
+        end
+    end
+
+end
+
+function install_analysis_fixtures(test_case)
+
+    % Numerical integration tests do not depend on the visual content of the
+    % figures. Use deterministic analyzers with the real safe_plot lifecycle.
+    directory = fullfile(test_case.TestData.Root,'analysis_stubs');
+    mkdir(directory);
+    test_case.TestData.AnalysisStubDirectory = directory;
+    families = get_measure_families();
+    names = ["analyze_dataset" "analyze_" + [families.Identifier] + "_result"];
+
+    for i = 1:numel(names)
+        write_analysis_fixture(test_case,names(i), ...
+            "    plotter(@(id)figure('Name','Fixture','Tag',id,'Visible','off'));");
+    end
+
+    test_case.applyFixture(matlab.unittest.fixtures.PathFixture(directory));
+    clear_analysis_fixtures(names);
+    test_case.addTeardown(@()clear_analysis_fixtures(names));
+
+end
+
+function write_analysis_fixture(test_case,name,body)
+
+    path = fullfile(test_case.TestData.AnalysisStubDirectory,name + ".m");
+    file_id = fopen(path,'wt');
+    assert(file_id ~= -1);
+    cleanup = onCleanup(@()fclose(file_id));
+
+    if (name == "analyze_dataset")
+        fprintf(file_id,'function %s(~,~,plotter)\n',name);
+    else
+        fprintf(file_id,'function %s(~,~,~,~,plotter)\n',name);
+    end
+
+    for i = 1:numel(body)
+        fprintf(file_id,'%s\n',body(i));
+    end
+
+    fprintf(file_id,'end\n');
+    clear cleanup;
+    rehash();
+
+end
+
+function clear_analysis_fixtures(names)
+
+    for i = 1:numel(names)
+        clear(char(names(i)));
+    end
 
 end

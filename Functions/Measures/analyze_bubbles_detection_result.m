@@ -4,9 +4,10 @@
 % result = A previously validated canonical Bubbles Detection result.
 % dataset = The canonical dataset used for execution.
 % settings = The archived Bubbles Detection configuration section.
+% plotter = A function handle that safely generates, saves and closes one plot.
 % smoothing_window = The configured smoothing window for plotted series.
 
-function analyze_bubbles_detection_result(result,dataset,settings,smoothing_window)
+function analyze_bubbles_detection_result(result,dataset,settings,smoothing_window,plotter)
 
     ds = result;
     [ds.T,ds.N] = size(dataset.Returns);
@@ -29,8 +30,8 @@ function analyze_bubbles_detection_result(result,dataset,settings,smoothing_wind
 
     ds.LabelsIndicators = {['BC' label] ['BCP' label]};
 
-    safe_plot(@(id)plot_sequence(ds,id,smoothing_window));
-    safe_plot(@(id)plot_indicators(ds,id,smoothing_window));
+    plotter(@(id)plot_sequence(ds,id,smoothing_window));
+    plotter(@(id)plot_indicators(ds,id,smoothing_window));
 
 end
 

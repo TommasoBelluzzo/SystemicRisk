@@ -2,13 +2,15 @@
 %
 % [INPUT]
 % dataset = A canonical dataset returned by load_dataset.
+% plotter = A function handle that safely generates, saves and closes one plot.
 % smoothing_window = The configured smoothing window for plotted series.
 
-function analyze_dataset(dataset,smoothing_window)
+function analyze_dataset(dataset,smoothing_window,plotter)
 
     arguments
         dataset
         smoothing_window
+        plotter (1,1) function_handle
     end
 
     validateattributes(dataset,{'struct'},{'scalar'});
@@ -18,9 +20,9 @@ function analyze_dataset(dataset,smoothing_window)
         error('SystemicRisk:InvalidSmoothingWindow','The smoothing window must be odd and must not exceed the number of observations.');
     end
 
-    safe_plot(@(id)plot_index(dataset,id));
-    safe_plot(@(id)plot_boxes(dataset.Returns,dataset.FirmNames,'Log Returns',id));
-    safe_plot(@(id)plot_sequence(dataset.Dates,dataset.Returns,dataset.FirmNames,dataset.DefaultDates,'Log Returns',true,true,id));
+    plotter(@(id)plot_index(dataset,id));
+    plotter(@(id)plot_boxes(dataset.Returns,dataset.FirmNames,'Log Returns',id));
+    plotter(@(id)plot_sequence(dataset.Dates,dataset.Returns,dataset.FirmNames,dataset.DefaultDates,'Log Returns',true,true,id));
 
     fields = {'Prices','Volumes','Capitalizations','CDS','Assets','Equity','Liabilities','SeparateAccounts'};
     labels = {'Prices','Volumes','Capitalizations','CDS','Assets','Equity','Liabilities','Separate Accounts'};
@@ -30,21 +32,21 @@ function analyze_dataset(dataset,smoothing_window)
         label = labels{i};
 
         if (isfield(dataset,field))
-            safe_plot(@(id)plot_boxes(dataset.(field),dataset.FirmNames,label,id));
-            safe_plot(@(id)plot_sequence(dataset.Dates,smooth_data(dataset.(field),smoothing_window),dataset.FirmNames,dataset.DefaultDates,label,false,false,id));
+            plotter(@(id)plot_boxes(dataset.(field),dataset.FirmNames,label,id));
+            plotter(@(id)plot_sequence(dataset.Dates,smooth_data(dataset.(field),smoothing_window),dataset.FirmNames,dataset.DefaultDates,label,false,false,id));
         end
     end
 
     if (isfield(dataset,'RiskFreeRate'))
-        safe_plot(@(id)plot_risk_free_rate(dataset,smoothing_window,id));
+        plotter(@(id)plot_risk_free_rate(dataset,smoothing_window,id));
     end
 
     if (isfield(dataset,'StateVariables'))
-        safe_plot(@(id)plot_sequence(dataset.Dates,dataset.StateVariables,dataset.StateVariableNames,NaT(1,size(dataset.StateVariables,2)),'State Variables',true,false,id));
+        plotter(@(id)plot_sequence(dataset.Dates,dataset.StateVariables,dataset.StateVariableNames,NaT(1,size(dataset.StateVariables,2)),'State Variables',true,false,id));
     end
 
     if (isfield(dataset,'Crises'))
-        safe_plot(@(id)plot_crises(dataset.Dates,dataset.Crises,id));
+        plotter(@(id)plot_crises(dataset.Dates,dataset.Crises,id));
     end
 
 end
@@ -370,18 +372,32 @@ function plot_crises(dates,crises,id)
         legend(ax,handles,cellstr(crises.Names),'Location','southoutside','Orientation','horizontal','Interpreter','none');
     end
 
-    dcm = datacursormode(f);
-    set(dcm,'SnapToDataVertex','off','UpdateFcn',@(~,event)get(get(event,'Target'),'DisplayName'));
-
-    if (crises.Type == "events" || c > 10)
-        set(dcm,'Enable','on');
-    end
+    enable_cursor = crises.Type == "events" || c > 10;
+    set(f,'CreateFcn',{@configure_crisis_datatips,enable_cursor});
+    configure_crisis_datatips(f,[],enable_cursor);
 
     if (crises.Type == "events")
         figure_title(f,'Crises (Events)');
     else
         figure_title(f,'Crises (Ranges)');
     end
+
+end
+
+function configure_crisis_datatips(f,~,enabled)
+
+    dcm = datacursormode(f);
+    set(dcm,'SnapToDataVertex','off','UpdateFcn',@crisis_datatip);
+
+    if (enabled)
+        set(dcm,'Enable','on');
+    end
+
+end
+
+function value = crisis_datatip(~,event)
+
+    value = get(event.Target,'DisplayName');
 
 end
 

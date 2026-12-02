@@ -27,7 +27,7 @@ function test_valid_configuration(test_case)
     configuration = load_source(test_case,test_case.TestData.Source);
     verifyEqual(test_case,configuration.Dataset,fullfile(test_case.TestData.Root,"Datasets","PreparedDataset.mat"));
     verifyEqual(test_case,configuration.OutputDirectory,fullfile(test_case.TestData.Root,"Output"));
-    verifyEqual(test_case,configuration.Analysis.ResultDirectory,"latest");
+    verifyEqual(test_case,configuration.PlotSmoothingWindow,21);
     verifyFalse(test_case,isfield(configuration,'Output'));
     verifyEqual(test_case,configuration.Execution.Mode,"parallel");
     verifyEqual(test_case,configuration.Execution.Workers,"auto");
@@ -157,18 +157,18 @@ function test_smoothing_window(test_case)
     raw = jsondecode(test_case.TestData.Source);
 
     for value = [1 3 21]
-        raw.analysis.smoothing_window = value;
+        raw.plot_smoothing_window = value;
         configuration = load_source(test_case,jsonencode(raw));
-        verifyEqual(test_case,configuration.Analysis.SmoothingWindow,value);
+        verifyEqual(test_case,configuration.PlotSmoothingWindow,value);
     end
 
     for value = [0 -1 3.5]
-        raw.analysis.smoothing_window = value;
+        raw.plot_smoothing_window = value;
         verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InvalidValue');
     end
 
     for value = [2 20]
-        raw.analysis.smoothing_window = value;
+        raw.plot_smoothing_window = value;
         verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InvalidConfigurationValue');
     end
 
@@ -234,25 +234,20 @@ function test_ratio_array_type(test_case)
 
 end
 
-function test_disabled_analysis(test_case)
+function test_removed_analysis_fields(test_case)
 
     raw = jsondecode(test_case.TestData.Source);
     raw.measures.bubbles_detection.analyze = true;
-    raw.measures.component.enabled = false;
-    configuration = load_source(test_case,jsonencode(raw));
-    verifyTrue(test_case,configuration.Measures.BubblesDetection.Analyze);
-    verifyFalse(test_case,configuration.Measures.BubblesDetection.Enabled);
-    verifyFalse(test_case,configuration.Measures.Component.Enabled);
+    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:UnknownField');
+    raw = jsondecode(test_case.TestData.Source);
+    raw.comparison.analyze = true;
+    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:UnknownField');
 
 end
 
 function test_comparison_dependency(test_case)
 
     raw = jsondecode(test_case.TestData.Source);
-    raw.comparison.analyze = true;
-    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InvalidConfigurationValue');
-
-    raw.comparison.analyze = false;
     raw.comparison.enabled = true;
     verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InvalidConfigurationValue');
 
@@ -324,9 +319,10 @@ end
 function test_json_string_content(test_case)
 
     value = 'example {"random_seed": [null]}';
-    source = replace_once(test_case.TestData.Source,'"result_directory": "latest"',['"result_directory": ' jsonencode(value)]);
-    configuration = load_source(test_case,source);
-    verifyEqual(test_case,configuration.Analysis.ResultDirectory,fullfile(test_case.TestData.Root,string(value)));
+    raw = jsondecode(test_case.TestData.Source);
+    raw.output_directory = value;
+    configuration = load_source(test_case,jsonencode(raw));
+    verifyEqual(test_case,configuration.OutputDirectory,fullfile(test_case.TestData.Root,string(value)));
 
 end
 
@@ -351,13 +347,10 @@ function test_obsolete_fields(test_case)
     end
 
     raw = jsondecode(test_case.TestData.Source);
-    raw.analysis.result_serial = 'latest';
+    raw.analysis = struct('dataset',true,'result_directory','latest','smoothing_window',21);
     verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:UnknownField');
-
     raw = jsondecode(test_case.TestData.Source);
-    raw.analysis.execution_directory = 'latest';
-    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:UnknownField');
-    raw.analysis = rmfield(raw.analysis,'result_directory');
+    raw = rmfield(raw,'plot_smoothing_window');
     verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:MissingField');
 
     raw = jsondecode(test_case.TestData.Source);
@@ -371,16 +364,12 @@ function test_directory_paths(test_case)
 
     raw = jsondecode(test_case.TestData.Source);
     raw.output_directory = 'Output/Results';
-    raw.analysis.result_directory = 'Output/selected';
     configuration = load_source(test_case,jsonencode(raw));
     verifyEqual(test_case,configuration.OutputDirectory,fullfile(test_case.TestData.Root,"Output","Results"));
-    verifyEqual(test_case,configuration.Analysis.ResultDirectory,fullfile(test_case.TestData.Root,"Output","selected"));
 
     raw.output_directory = fullfile(test_case.TestData.Root,"output");
-    raw.analysis.result_directory = fullfile(test_case.TestData.Root,"selected");
     configuration = load_source(test_case,jsonencode(raw));
     verifyEqual(test_case,configuration.OutputDirectory,string(raw.output_directory));
-    verifyEqual(test_case,configuration.Analysis.ResultDirectory,string(raw.analysis.result_directory));
 
 end
 

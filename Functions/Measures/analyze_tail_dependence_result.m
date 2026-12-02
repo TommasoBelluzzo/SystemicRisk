@@ -4,12 +4,13 @@
 % result = A previously validated canonical Tail Dependence result.
 % dataset = The canonical dataset used for execution.
 % settings = The archived Tail Dependence configuration section.
+% plotter = A function handle that safely generates, saves and closes one plot.
 % smoothing_window = The configured smoothing window for plotted series.
 %
 % [NOTES]
 % The legacy display format is retained during framework migration.
 
-function analyze_tail_dependence_result(result,dataset,settings,smoothing_window)
+function analyze_tail_dependence_result(result,dataset,settings,smoothing_window,plotter)
 
     ds = result;
     [ds.T,ds.N] = size(dataset.Returns);
@@ -22,9 +23,9 @@ function analyze_tail_dependence_result(result,dataset,settings,smoothing_window
     ds.LabelsMeasures = {['FRM Lambdas' frm_label]};
     ds.LabelsIndicators = {['ACHI' am_label] ['ADR' am_label] ['FRM' frm_label]};
 
-    safe_plot(@(id)plot_asymptotic_indicators(ds,id,smoothing_window));
-    safe_plot(@(id)plot_frm_lambdas(ds,id,smoothing_window));
-    safe_plot(@(id)plot_frm(ds,id,smoothing_window));
+    plotter(@(id)plot_asymptotic_indicators(ds,id,smoothing_window));
+    plotter(@(id)plot_frm_lambdas(ds,id,smoothing_window));
+    plotter(@(id)plot_frm(ds,id,smoothing_window));
 
 end
 

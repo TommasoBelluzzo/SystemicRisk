@@ -4,12 +4,13 @@
 % result = A previously validated canonical Component result.
 % dataset = The canonical dataset used for execution.
 % settings = The archived Component configuration section.
+% plotter = A function handle that safely generates, saves and closes one plot.
 % smoothing_window = The configured smoothing window for plotted series.
 %
 % [NOTES]
 % The legacy display format is retained during framework migration.
 
-function analyze_component_result(result,dataset,settings,smoothing_window)
+function analyze_component_result(result,dataset,settings,smoothing_window,plotter)
 
     ds = result;
     [ds.T,ds.N] = size(dataset.Returns);
@@ -29,9 +30,9 @@ function analyze_component_result(result,dataset,settings,smoothing_window)
         ds.PCAExplainedSums(i,:) = fliplr([cumsum([explained(1) explained(2) explained(3)]) 100]);
     end
 
-    safe_plot(@(id)plot_catfin(ds,id,smoothing_window));
-    safe_plot(@(id)plot_indicators_other(ds,id,smoothing_window));
-    safe_plot(@(id)plot_pca(ds,id));
+    plotter(@(id)plot_catfin(ds,id,smoothing_window));
+    plotter(@(id)plot_indicators_other(ds,id,smoothing_window));
+    plotter(@(id)plot_pca(ds,id));
 
 end
 

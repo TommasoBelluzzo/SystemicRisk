@@ -4,13 +4,14 @@
 % result = A previously validated canonical Cross Quantilogram result.
 % dataset = The canonical dataset used for execution.
 % settings = The archived Cross Quantilogram configuration section.
+% plotter = A function handle that safely generates, saves and closes one plot.
 % smoothing_window = The configured smoothing window (not used for lag-indexed plots).
 %
 % [NOTES]
 % Cross-quantilograms are indexed by lag, not observation date.
 % The legacy unsmoothed display format is retained.
 
-function analyze_cross_quantilogram_result(result,dataset,settings,~)
+function analyze_cross_quantilogram_result(result,dataset,settings,~,plotter)
 
     ds = result;
     ds.N = size(dataset.Returns,2);
@@ -35,10 +36,10 @@ function analyze_cross_quantilogram_result(result,dataset,settings,~)
         ds.LabelsMeasures = [ds.LabelsMeasures {['Partial From' label] ['Partial To' label]}];
     end
 
-    safe_plot(@(id)plot_sequence(ds,'Full',id));
+    plotter(@(id)plot_sequence(ds,'Full',id));
 
     if (ds.PI)
-        safe_plot(@(id)plot_sequence(ds,'Partial',id));
+        plotter(@(id)plot_sequence(ds,'Partial',id));
     end
 
 end

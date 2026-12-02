@@ -36,7 +36,7 @@ Dataset-dependent constraints and data requirements apply only to enabled measur
 | `dataset`          | `string` | The path to the input MAT dataset.          |
 | `output_directory` | `string` | The parent directory for execution results. |
 | `execution`        | `object` | The execution settings.                     |
-| `analysis`         | `object` | The analysis settings.                      |
+| `plot_smoothing_window` | `integer` | The positive odd smoothing window for plotted series. |
 | `comparison`       | `object` | The comparative analysis settings.          |
 | `measures`         | `object` | The settings for each measure family.       |
 
@@ -45,7 +45,7 @@ Dataset-dependent constraints and data requirements apply only to enabled measur
 * A new result directory is created under `output_directory` for each execution that passes initial validation; existing directories are never overwritten.
 * Result directories use the format `yyyyMMdd_HHmmss_SSS_<guid>`, where the timestamp corresponds to the local execution start time and the GUID is a lowercase 32-character hexadecimal identifier.
 * Completed result directories contain the preprocessed dataset (`dataset.mat`), the original configuration (`configuration.json`), the execution manifest (`execution.mat`) and one MAT file per completed measure family.
-* The manifest records execution status and local-time-zone timestamps.
+* The manifest records execution status and local-time-zone timestamps. Comparison remains unavailable until migrated to this workflow.
 
 ## 3. Execution
 
@@ -61,18 +61,12 @@ The fields `parallel_profile` and `workers` apply only in parallel mode.
 
 ## 4. Analysis
 
-| Name               | Type      | Domain                      | Description                                                 |
-| ------------------ | --------- | --------------------------- | ----------------------------------------------------------- |
-| `dataset`          | `boolean` | Either `true` or `false`.   | A flag indicating whether the archived dataset is analyzed. |
-| `result_directory` | `string`  | Directory path or `latest`. | The directory containing the saved results to be analyzed.  |
-| `smoothing_window` | `integer` | Positive odd integer.       | The smoothing window length applied to plotted series.      |
-
-* If `result_directory` is `latest`, the results of the completed execution with the most recent start time within `output_directory` are selected.
-* An explicit `result_directory` must contain results from a successfully completed execution.
-* The `smoothing_window` value must be a positive odd integer to preserve symmetry and must not exceed the length of any series to which smoothing is applied; a value of `1` disables smoothing.
-* Analysis uses the archived dataset and calculation parameters.
-* Requested measure families absent from the selected execution are skipped with a warning. Dataset analysis is independent of family availability. Invalid or corrupted archived results are errors.
-* Comparative analysis is restricted to results contained in the same directory and is subject to the requirements specified in [Section 6](#6-comparative-analysis).
+* The `plot_smoothing_window` value must be a positive odd integer and must not exceed the dataset observation count; a value of `1` disables smoothing.
+* The dataset is analyzed before computation. Every successfully computed, validated and persisted measure family is analyzed immediately.
+* Figures are maximized, saved as native MATLAB FIG files in the execution directory's `analysis` subdirectory and closed. Analysis succeeds if at least one figure is saved; individual plotting and saving failures are counted.
+* Computation or analysis failures do not prevent subsequent enabled families from being attempted. Explicit cancellation stops execution; fatal infrastructure failures are propagated.
+* The manifest records `ExpectedFamilies`, `CompletedFamilies`, `AnalyzedFamilies`, `DatasetAnalyzed`, per-analysis `PlotCounts` and recoverable/fatal `Errors`. Status is `running`, `completed`, `partial`, `failed` or `cancelled`. Partial executions have at least one completed family and an unsuccessful computation or analysis. An execution with no completed families is failed unless cancelled.
+* Open saved FIG files with MATLAB. Interactive sequence figures require the SystemicRisk source directories on the MATLAB search path and the original compatible plotting functions. A FIG file does not embed the source code of its callbacks.
 
 ## 5. Measures
 
@@ -82,7 +76,6 @@ Each configuration requires the following common fields in addition to the famil
 | Name      | Type      | Domain                    | Description                                                                       |
 | --------- | --------- | ------------------------- | --------------------------------------------------------------------------------- |
 | `enabled` | `boolean` | Either `true` or `false`. | A flag indicating whether the measures of the family are computed.                |
-| `analyze` | `boolean` | Either `true` or `false`. | A flag indicating whether the measure family results are analyzed.                |
 | `compare` | `boolean` | Either `true` or `false`. | A flag indicating whether the measure family is included in comparative analysis. |
 
 * At least one measure family must be enabled when running computations.
@@ -227,7 +220,6 @@ At least one of `two_states`, `three_states` or `four_states` must be `true` whe
 | Name                      | Type      | Domain                                   | Description                                                        |
 | ------------------------- | --------- | ---------------------------------------- | ------------------------------------------------------------------ |
 | `enabled`                 | `boolean` | Either `true` or `false`.                | A flag indicating whether comparative analysis is performed.       |
-| `analyze`                 | `boolean` | Either `true` or `false`.                | A flag indicating whether the comparison results are visualized.   |
 | `cutoff`                  | `integer` | Value in range `[1, T - 99]`.            | The index of the first retained observation (one-based).           |
 | `granger_weight`          | `decimal` | Value in range `[0.0, ∞)`.               | The Granger-causality score weight.                                |
 | `logistic_weight`         | `decimal` | Value in range `[0.0, ∞)`.               | The logistic regression score weight.                              |
@@ -240,7 +232,6 @@ At least one of `two_states`, `three_states` or `four_states` must be `true` whe
 | `predictive_power_folds`  | `integer` | Value in range `[2, 10]`.                | The number of `Predictive Power Score` cross-validation folds.     |
 | `price_discovery_metric`  | `string`  | Either `gonzalo_granger` or `hasbrouck`. | The price discovery metric.                                        |
 
-* If `analyze` is `true`, `enabled` must be `true`.
 * If `enabled` is `true`, at least one measure family must have `compare` set to `true`.
 * At least one score weight must be positive; a value of `0` disables the corresponding scoring method.
 * Measure families participating in comparative analysis must use identical values for semantically equivalent configuration parameters.
