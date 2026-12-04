@@ -124,7 +124,7 @@ function plot_portfolios_coverage(ds,id)
         spo = {[1 3] 2 4};
     end
 
-    f = figure('Name','Cross-Entropy Measures > Reduced Portfolios Coverage','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','cross_entropy_reduced_portfolios_coverage','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     subs = gobjects(k + 1,1);
 
@@ -162,7 +162,7 @@ function plot_indicators(ds,id,smoothing_window)
     fsi = smooth_data(ds.Indicators(:,2),smoothing_window);
     pce = smooth_data(ds.Indicators(:,3),smoothing_window);
 
-    f = figure('Name','Cross-Entropy Measures > Indicators','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','cross_entropy_indicators','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(2,2,1:2);
     plot(sub_1,ds.DatesNum,jpod);
@@ -232,7 +232,7 @@ function plot_dide(ds,id)
     didev_ones = any(didev == 1);
     didev_zeros = any(didev == 0);
 
-    f = figure('Name','Cross-Entropy Measures > Average Distress Dependency','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','cross_entropy_average_distress_dependency','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     pcolor(dide);
 
@@ -289,7 +289,7 @@ function plot_sequence_dide(ds,id)
     core.Data = data;
     core.Function = @(subs,data)plot_function(subs,data);
 
-    core.OuterTitle = 'Cross-Entropy Measures > Distress Dependency Time Series';
+    core.FigureName = 'cross_entropy_distress_dependency_time_series';
     core.InnerTitle = 'Distress Dependency Time Series';
     core.SequenceTitles = sequence_titles;
 
@@ -377,7 +377,7 @@ function plot_sequence_cojpods(ds,id,smoothing_window)
     core.Data = data;
     core.Function = @(subs,data)plot_function(subs,data);
 
-    core.OuterTitle = 'Cross-Entropy Measures > CoJPoDs Time Series';
+    core.FigureName = 'cross_entropy_cojpods_time_series';
     core.InnerTitle = 'CoJPoDs Time Series';
     core.SequenceTitles = sequence_titles;
 

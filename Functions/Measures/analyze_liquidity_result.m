@@ -67,7 +67,7 @@ function plot_averages(ds,id)
     tr = averages(:,find(strcmp('TR',ds.LabelsMeasuresSimple),1,'first'));
     vr = averages(:,find(strcmp('VR',ds.LabelsMeasuresSimple),1,'first'));
 
-    f = figure('Name','Liquidity Measures > Averages','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','liquidity_averages','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     if (ds.CI)
         illiqc = averages(:,find(strcmp('ILLIQC',ds.LabelsMeasuresSimple),1,'first'));
@@ -199,7 +199,7 @@ function plot_sequence_illiq(ds,id)
     core.Data = data;
     core.Function = @(subs,data)plot_function(subs,data,k);
 
-    core.OuterTitle = 'Liquidity Measures > ILLIQ Time Series';
+    core.FigureName = 'liquidity_illiq_time_series';
     core.InnerTitle = 'ILLIQ Time Series';
     core.SequenceTitles = ds.FirmNames;
 
@@ -288,7 +288,7 @@ function plot_sequence_other(ds,target,id)
     core.Data = data;
     core.Function = @(subs,data)plot_function(subs,data);
 
-    core.OuterTitle = ['Liquidity Measures > ' target ' Time Series'];
+    core.FigureName = ['liquidity_' lower(target) '_time_series'];
     core.InnerTitle = [target ' Time Series'];
     core.SequenceTitles = ds.FirmNames;
 

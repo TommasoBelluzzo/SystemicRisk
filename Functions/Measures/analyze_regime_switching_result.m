@@ -34,7 +34,7 @@ function plot_indicators(ds,k,id,smoothing_window)
     ap = smooth_data(ds.AverageProbabilities(:,offset),smoothing_window);
     jp = smooth_data(ds.JointProbabilities(:,offset),smoothing_window);
 
-    f = figure('Name',['Regime-Switching Measures > Indicators ' model],'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name',sprintf('regime_switching_%ds_indicators',k),'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(2,1,1);
     plot(ds.DatesNum,ap);
@@ -178,7 +178,7 @@ function plot_sequence(ds,k,id,smoothing_window)
     core.Data = data;
     core.Function = @(subs,data)plot_function(subs,data,k);
 
-    core.OuterTitle = ['Regime-Switching Measures > ' model ' Time Series'];
+    core.FigureName = sprintf('regime_switching_%ds_time_series',k);
     core.InnerTitle = [model ' Time Series'];
     core.SequenceTitles = ds.FirmNames;
 

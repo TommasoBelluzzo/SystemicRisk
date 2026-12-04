@@ -43,7 +43,7 @@ function plot_indicators(ds,id,smoothing_window)
     y_limits_bc = plot_limits(bc,0.1,0);
     y_limits_bcp = [0 1];
 
-    f = figure('Name','Bubbles Detection Measures > Indicators','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','bubbles_detection_indicators','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(2,1,1);
     plot(sub_1,ds.DatesNum,smooth_data(bc,smoothing_window),'Color',[0.000 0.447 0.741]);
@@ -121,7 +121,7 @@ function plot_sequence(ds,id,smoothing_window)
     core.Data = data;
     core.Function = @(subs,data)plot_function(subs,data);
 
-    core.OuterTitle = 'Bubbles Detection Measures > Time Series';
+    core.FigureName = 'bubbles_detection_time_series';
     core.InnerTitle = 'Time Series';
     core.SequenceTitles = ds.FirmNames;
 

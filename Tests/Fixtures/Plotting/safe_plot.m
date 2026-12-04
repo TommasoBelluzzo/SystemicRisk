@@ -1,11 +1,11 @@
 % Substitutes figure persistence only in numerical integration tests.
 % This directory must never be added to the production path.
 
-function [saved,failed] = safe_plot(handle,analysis_directory,identifier,plot_index)
+function [saved,failed] = safe_plot(handle,analysis_directory)
 
-    assert(isequal(handle,@draw_analysis_fixture),'SystemicRisk:UnexpectedPlotFixture','Only the default analyzer fixture may bypass figure persistence.');
-    assert(isfolder(analysis_directory) && strlength(identifier) > 0 && plot_index == 1, ...
-        'SystemicRisk:UnexpectedPlotFixture','The analysis destination or plot index is invalid.');
+    assert(startsWith(func2str(handle),'@(id)draw_analysis_fixture('),'SystemicRisk:UnexpectedPlotFixture','Only the default analyzer fixture may bypass figure persistence.');
+    assert(isfolder(analysis_directory), ...
+        'SystemicRisk:UnexpectedPlotFixture','The analysis destination is invalid.');
 
     saved = 1;
     failed = 0;

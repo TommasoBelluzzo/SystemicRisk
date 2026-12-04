@@ -3,8 +3,6 @@
 % [INPUT]
 % handle = A handle to the plotting function to be executed.
 % analysis_directory = The destination directory for FIG files (optional).
-% identifier = The dataset or measure family identifier.
-% plot_index = The index of the plotting function within the analysis.
 %
 % [OUTPUT]
 % saved = The number of figures successfully saved.
@@ -14,13 +12,11 @@
 % Without a destination, successful figures remain open.
 % With a destination, only figures owned by this plotting function are closed.
 
-function [saved,failed] = safe_plot(handle,analysis_directory,identifier,plot_index)
+function [saved,failed] = safe_plot(handle,analysis_directory)
 
     arguments
         handle (1,1) function_handle
         analysis_directory (1,1) string = ""
-        identifier (1,1) string = ""
-        plot_index (1,1) double = 1
     end
 
     saved = 0;
@@ -69,14 +65,7 @@ function [saved,failed] = safe_plot(handle,analysis_directory,identifier,plot_in
             end
 
             drawnow();
-            label = regexprep(lower(string(f.Name)),'[^a-z0-9]+','_');
-            label = regexprep(label,'^_+|_+$','');
-
-            if (strlength(label) == 0)
-                label = "plot";
-            end
-
-            filename = sprintf('%s_%03d_%02d_%s.fig',identifier,plot_index,i,label);
+            filename = string(f.Name) + ".fig";
             destination = fullfile(analysis_directory,filename);
             publish_figure(f,destination);
             saved = saved + 1;

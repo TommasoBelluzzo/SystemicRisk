@@ -34,7 +34,7 @@ function plot_asymptotic_indicators(ds,id,smoothing_window)
     achi = smooth_data(ds.AverageChi,smoothing_window);
     adr = smooth_data(ds.AsymptoticDependenceRate,smoothing_window);
 
-    f = figure('Name','Tail Dependence Measures > Asymptotic Indicators','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','tail_dependence_asymptotic_indicators','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(1,2,1);
     plot(sub_1,ds.DatesNum,achi,'Color',[0.000 0.447 0.741]);
@@ -88,7 +88,7 @@ function plot_frm_lambdas(ds,id,smoothing_window)
     core.Data = data;
     core.Function = @(subs,data)plot_function(subs,data);
 
-    core.OuterTitle = 'Tail Dependence Measures > FRM Lambdas';
+    core.FigureName = 'tail_dependence_frm_lambdas';
     core.InnerTitle = 'FRM Lambdas Time Series';
     core.SequenceTitles = ds.FirmNames;
 
@@ -143,7 +143,7 @@ function plot_frm(ds,id,smoothing_window)
 
     y = smooth_data(ds.FinancialRiskMeter,smoothing_window);
 
-    f = figure('Name','Tail Dependence Measures > Financial Risk Meter','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','tail_dependence_financial_risk_meter','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(1,6,1:5);
     plot(sub_1,ds.DatesNum,y,'Color',[0.000 0.447 0.741]);

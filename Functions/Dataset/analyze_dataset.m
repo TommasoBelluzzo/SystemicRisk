@@ -21,19 +21,21 @@ function analyze_dataset(dataset,smoothing_window,plotter)
     end
 
     plotter(@(id)plot_index(dataset,id));
-    plotter(@(id)plot_boxes(dataset.Returns,dataset.FirmNames,'Log Returns',id));
-    plotter(@(id)plot_sequence(dataset.Dates,dataset.Returns,dataset.FirmNames,dataset.DefaultDates,'Log Returns',true,true,id));
+    plotter(@(id)plot_boxes(dataset.Returns,dataset.FirmNames,'Log Returns','log_returns',id));
+    plotter(@(id)plot_sequence(dataset.Dates,dataset.Returns,dataset.FirmNames,dataset.DefaultDates,'Log Returns','log_returns',true,true,id));
 
     fields = {'Prices','Volumes','Capitalizations','CDS','Assets','Equity','Liabilities','SeparateAccounts'};
     labels = {'Prices','Volumes','Capitalizations','CDS','Assets','Equity','Liabilities','Separate Accounts'};
+    identifiers = {'prices','volumes','capitalizations','cds','assets','equity','liabilities','separate_accounts'};
 
     for i = 1:numel(fields)
         field = fields{i};
         label = labels{i};
+        identifier = identifiers{i};
 
         if (isfield(dataset,field))
-            plotter(@(id)plot_boxes(dataset.(field),dataset.FirmNames,label,id));
-            plotter(@(id)plot_sequence(dataset.Dates,smooth_data(dataset.(field),smoothing_window),dataset.FirmNames,dataset.DefaultDates,label,false,false,id));
+            plotter(@(id)plot_boxes(dataset.(field),dataset.FirmNames,label,identifier,id));
+            plotter(@(id)plot_sequence(dataset.Dates,smooth_data(dataset.(field),smoothing_window),dataset.FirmNames,dataset.DefaultDates,label,identifier,false,false,id));
         end
     end
 
@@ -42,7 +44,7 @@ function analyze_dataset(dataset,smoothing_window,plotter)
     end
 
     if (isfield(dataset,'StateVariables'))
-        plotter(@(id)plot_sequence(dataset.Dates,dataset.StateVariables,dataset.StateVariableNames,NaT(1,size(dataset.StateVariables,2)),'State Variables',true,false,id));
+        plotter(@(id)plot_sequence(dataset.Dates,dataset.StateVariables,dataset.StateVariableNames,NaT(1,size(dataset.StateVariables,2)),'State Variables','state_variables',true,false,id));
     end
 
     if (isfield(dataset,'Crises'))
@@ -51,7 +53,7 @@ function analyze_dataset(dataset,smoothing_window,plotter)
 
 end
 
-function plot_boxes(data,names,target,id)
+function plot_boxes(data,names,target,identifier,id)
 
     finite_values = data(isfinite(data));
     medians = median(data,1,'omitnan');
@@ -62,7 +64,7 @@ function plot_boxes(data,names,target,id)
         target = [target ' (Log Scale)'];
     end
 
-    f = figure('Name',['Dataset > ' target ' (Box Plots)'],'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name',['dataset_' identifier '_box_plots'],'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
     ax = axes('Parent',f);
     boxplot(ax,data,'Notch','on','Symbol','');
     set(findobj(ax,'Type','line','Tag','Median'),'Color','g');
@@ -107,7 +109,7 @@ end
 
 function plot_index(dataset,id)
 
-    f = figure('Name','Dataset > Index','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','dataset_index','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
     sub_1 = subplot(2,1,1);
     plot_series(sub_1,dataset.Dates,dataset.IndexReturns,NaT);
     title(sub_1,'Log Returns');
@@ -132,7 +134,7 @@ function plot_risk_free_rate(dataset,smoothing_window,id)
     changes(~isfinite(changes)) = NaN;
     changes = [NaN; changes];
 
-    f = figure('Name','Dataset > Risk-Free Rate','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','dataset_risk_free_rate','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
     sub_1 = subplot(2,1,1);
     plot_series(sub_1,dataset.Dates,smooth_data(rfr,smoothing_window),NaT);
     title(sub_1,'Trend');
@@ -147,10 +149,10 @@ function plot_risk_free_rate(dataset,smoothing_window,id)
 
 end
 
-function plot_sequence(dates,data,names,default_dates,target,distribution,diagnostics,id)
+function plot_sequence(dates,data,names,default_dates,target,identifier,distribution,diagnostics,id)
 
     [t,n] = size(data);
-    outer_title = ['Dataset > ' target ' (Time Series)'];
+    figure_name = ['dataset_' identifier '_time_series'];
     inner_title = [target ' (Time Series)'];
 
     if (distribution)
@@ -166,7 +168,7 @@ function plot_sequence(dates,data,names,default_dates,target,distribution,diagno
     plots = numel(plots_title);
 
     if (n == 1)
-        f = figure('Name',outer_title,'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+        f = figure('Name',figure_name,'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
         subs = gobjects(plots,1);
 
         for i = 1:plots
@@ -189,7 +191,7 @@ function plot_sequence(dates,data,names,default_dates,target,distribution,diagno
     core.Data = [mat2cell(data,t,ones(1,n)); num2cell(1:n)];
     core.Function = @plot_function;
 
-    core.OuterTitle = outer_title;
+    core.FigureName = figure_name;
     core.InnerTitle = inner_title;
     core.SequenceTitles = cellstr(names);
 
@@ -338,7 +340,7 @@ end
 
 function plot_crises(dates,crises,id)
 
-    f = figure('Name','Dataset > Crises','Units','normalized','Tag',id);
+    f = figure('Name','dataset_crises','Units','normalized','Tag',id);
     ax = axes('Parent',f);
     c = numel(crises.Names);
     colors = get(ax,'ColorOrder');

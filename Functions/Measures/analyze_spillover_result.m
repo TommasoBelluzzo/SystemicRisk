@@ -35,7 +35,7 @@ function plot_index(ds,id,smoothing_window)
 
     si = smooth_data(ds.SpilloverIndex,smoothing_window);
 
-    f = figure('Name','Spillover Measures > Spillover Index','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','spillover_index','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(1,6,1:5);
     plot(sub_1,ds.DatesNum,si,'Color',[0.000 0.447 0.741]);
@@ -74,7 +74,7 @@ function plot_spillovers(ds,id,smoothing_window)
     net = smooth_data(ds.SpilloversNet,smoothing_window);
     net = [min(net,[],2,'omitnan') max(net,[],2,'omitnan')];
 
-    f = figure('Name','Spillover Measures > Spillovers','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','spillover_spillovers','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(2,2,1);
     area(sub_1,ds.DatesNum,from,'EdgeColor',[0.000 0.447 0.741],'FaceColor','none');
@@ -145,7 +145,7 @@ function plot_sequence(ds,id,smoothing_window)
     core.Data = data;
     core.Function = @(subs,data)plot_function(subs,data);
 
-    core.OuterTitle = 'Spillover Measures > Spillovers Time Series';
+    core.FigureName = 'spillover_spillovers_time_series';
     core.InnerTitle = 'Spillovers Time Series';
     core.SequenceTitles = ds.FirmNames;
 

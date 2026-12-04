@@ -99,7 +99,7 @@ function plot_sequence(ds,target,id)
     core.Data = data;
     core.Function = @(subs,data)plot_function(subs,data);
 
-    core.OuterTitle = ['Cross-Quantilogram Measures > ' target ' Cross-Quantilograms'];
+    core.FigureName = ['cross_quantilogram_' lower(target)];
     core.InnerTitle = [target ' Cross-Quantilograms'];
     core.SequenceTitles = ds.FirmNames;
 

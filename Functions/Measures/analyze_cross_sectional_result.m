@@ -190,7 +190,7 @@ function plot_idiosyncratic_averages(ds,id,smoothing_window)
     y_limits_beta = plot_limits(beta,0.1,0);
     y_limits_others = plot_limits(others,0.1);
 
-    f = figure('Name','Cross-Sectional Measures > Idiosyncratic Averages','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','cross_sectional_idiosyncratic_averages','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(2,2,[1 3]);
     plot(sub_1,ds.DatesNum,smooth_data(beta,smoothing_window),'Color',[0.000 0.447 0.741]);
@@ -234,7 +234,7 @@ function plot_systemic_averages(ds,id,smoothing_window)
 
     subplot_offsets = [1; 3; 5; 2; 4; 6];
 
-    f = figure('Name','Cross-Sectional Measures > Systemic Averages','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','cross_sectional_systemic_averages','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     subs = gobjects(6,1);
 
@@ -285,7 +285,7 @@ function plot_correlations(ds,id)
 
     n = numel(ds.LabelsMeasures);
 
-    f = figure('Name','Cross-Sectional Measures > Correlation Matrix','Units','normalized','Tag',id);
+    f = figure('Name','cross_sectional_correlation_matrix','Units','normalized','Tag',id);
 
     [ax,big_ax] = gplotmatrix_stable(f,ds.Averages,ds.LabelsMeasuresSimple);
 
@@ -360,7 +360,7 @@ function plot_rankings(ds,id)
     rc_y = rc_y(:) + 0.5;
     rc_text = cellstr(num2str(ds.RankingConcordance(:),'%.2f'));
 
-    f = figure('Name','Cross-Sectional Measures > Rankings','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','cross_sectional_rankings','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(1,2,1);
     bar(sub_1,seq,rs,'FaceColor',[0.749 0.862 0.933]);
@@ -455,7 +455,7 @@ function plot_sequence_caviar(ds,id,smoothing_window)
     core.Data = data;
     core.Function = @(subs,data)plot_function(subs,data);
 
-    core.OuterTitle = 'Cross-Sectional Measures > CAViaR Time Series';
+    core.FigureName = 'cross_sectional_caviar_time_series';
     core.InnerTitle = 'CAViaR Time Series';
     core.SequenceTitles = ds.FirmNames;
 
@@ -547,7 +547,7 @@ function plot_sequence_other(ds,target,id,smoothing_window)
     core.Data = data;
     core.Function = @(subs,data)plot_function(subs,data);
 
-    core.OuterTitle = ['Cross-Sectional Measures > ' target ' Time Series'];
+    core.FigureName = ['cross_sectional_' lower(strrep(target,' ','_')) '_time_series'];
     core.InnerTitle = [target ' Time Series'];
     core.SequenceTitles = ds.FirmNames;
 

@@ -98,12 +98,17 @@ function test_plot_persistence(test_case)
     set(groot(),'DefaultFigureVisible','off');
     analyze_comparison_result(result,dataset,configuration.Comparison,configuration.PlotSmoothingWindow,@save_plot);
     verifyEqual(test_case,plot_index,8);
-    verifyEqual(test_case,numel(dir(fullfile(directory,'comparison_*.fig'))),8);
+    entries = dir(fullfile(directory,'*.fig'));
+    expected = {'comparison_measures.fig','comparison_distance_correlation.fig', ...
+        'comparison_rms_similarity.fig','comparison_granger_causality.fig', ...
+        'comparison_logistic_model.fig','comparison_predictive_power_score_model.fig', ...
+        'comparison_price_discovery.fig','comparison_overall_scores.fig'};
+    verifyEqual(test_case,sort({entries.name}),sort(expected));
 
     function save_plot(handle)
 
         plot_index = plot_index + 1;
-        [saved,failed] = safe_plot(handle,directory,"comparison",plot_index);
+        [saved,failed] = safe_plot(handle,directory);
         verifyEqual(test_case,saved,1);
         verifyEqual(test_case,failed,0);
 

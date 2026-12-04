@@ -422,7 +422,7 @@ function test_partial_plot_success(test_case)
     [configuration,~] = install_component_fixture(test_case,false);
     install_analysis_override(test_case,"analyze_component_result", ...
         ["    plotter(@(~)error('SystemicRisk:TestPlotFailure','Expected plotting failure.'));"; ...
-         "    plotter(@(id)figure('Name','Fixture','Tag',id,'Visible','off'));" ]);
+         "    plotter(@(id)figure('Name','component_fixture','Tag',id,'Visible','off'));" ]);
     [~,directory] = execute_expected_diagnostic(test_case,configuration,'Expected plotting failure.');
     contents = load(fullfile(directory,'execution.mat'),'execution');
     execution = contents.execution;
@@ -482,7 +482,7 @@ function test_analysis_order(test_case)
          "    assert(numel(dir(fullfile(root,'Output','*','analysis','dataset_*.fig'))) == 1);"; ...
          "    assert(numel(dir(fullfile(root,'Output','*','component.mat'))) == 1);"; ...
          "    assert(isempty(dir(fullfile(root,'Output','*','connectedness.mat'))));"; ...
-         "    plotter(@(id)figure('Name','Fixture','Tag',id,'Visible','off'));" ]);
+         "    plotter(@(id)figure('Name','component_fixture','Tag',id,'Visible','off'));" ]);
     [~,directory] = execute_with_plots(test_case,configuration);
     contents = load(fullfile(directory,'execution.mat'),'execution');
     execution = contents.execution;
@@ -2031,7 +2031,9 @@ function install_analysis_fixtures(test_case)
     names = ["analyze_dataset" "analyze_" + [families.Identifier] + "_result" "analyze_comparison_result"];
 
     for i = 1:numel(names)
-        write_analysis_fixture(directory,names(i),"    plotter(@draw_analysis_fixture);");
+        identifier = erase(erase(names(i),"analyze_"),"_result");
+        body = "    plotter(@(id)draw_analysis_fixture(id,'" + identifier + "_fixture'));";
+        write_analysis_fixture(directory,names(i),body);
     end
 
     test_case.applyFixture(matlab.unittest.fixtures.PathFixture(directory));

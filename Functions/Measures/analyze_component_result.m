@@ -44,7 +44,7 @@ function plot_catfin(ds,id,smoothing_window)
     cf = smooth_data(ds.Indicators(:,2),smoothing_window);
     cf_label = ['CATFIN (K=' num2str(ds.K * 100) '%, PCA.EV=' sprintf('%.2f%%',ds.CATFINFirstExplained) ')'];
 
-    f = figure('Name','Component Measures > CATFIN','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','component_catfin','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     subs = gobjects(5,1);
 
@@ -125,7 +125,7 @@ function plot_indicators_other(ds,id,smoothing_window)
     cs_math = cs_ma;
     cs_math(cs_ma <= cs_th) = NaN;
 
-    f = figure('Name','Component Measures > Other Indicators','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','component_other_indicators','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(2,2,[1 3]);
     plot(sub_1,ds.DatesNum,ar,'Color',[0.000 0.447 0.741]);
@@ -209,7 +209,7 @@ function plot_pca(ds,id)
     y_ticks = 0:10:100;
     y_tick_labels = arrayfun(@(x)sprintf('%d%%',x),y_ticks,'UniformOutput',false);
 
-    f = figure('Name','Component Measures > Principal Component Analysis','Units','normalized','Tag',id);
+    f = figure('Name','component_principal_component_analysis','Units','normalized','Tag',id);
 
     sub_1 = subplot(1,2,1);
     line(x_area(1:2,:),y_area(1:2,:),z_area(1:2,:),'Color',[0 0 1],'LineStyle','-','Marker','none');

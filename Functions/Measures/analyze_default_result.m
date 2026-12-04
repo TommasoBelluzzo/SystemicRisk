@@ -64,7 +64,7 @@ function plot_distances(ds,id,smoothing_window)
     y_ticks = floor(y_min):0.5:ceil(y_max);
     y_ticks_labels = arrayfun(@(x)sprintf('%.1f',x),y_ticks,'UniformOutput',false);
 
-    f = figure('Name','Default Measures > Distances','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','default_distances','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(2,2,1);
     plot(sub_1,ds.DatesNum,smooth_data(distances(:,1),smoothing_window),'Color',[0.000 0.447 0.741]);
@@ -119,7 +119,7 @@ function plot_dip(ds,id,smoothing_window)
 
     y = smooth_data(ds.Indicators(:,5),smoothing_window);
 
-    f = figure('Name','Default Measures > Distress Insurance Premium','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','default_distress_insurance_premium','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(1,6,1:5);
     plot(sub_1,ds.DatesNum,y,'Color',[0.000 0.447 0.741]);
@@ -165,7 +165,7 @@ function plot_rankings(ds,id)
     rc_y = rc_y(:) + 0.5;
     rc_text = cellstr(num2str(ds.RankingConcordance(:),'%.2f'));
 
-    f = figure('Name','Default Measures > Rankings','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','default_rankings','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(1,2,1);
     bar(sub_1,seq,rs,'FaceColor',[0.749 0.862 0.933]);
@@ -196,7 +196,7 @@ function plot_scca(ds,id,smoothing_window)
     alpha = cl ./ el;
     jes = ds.Indicators(:,6);
 
-    f = figure('Name','Default Measures > Systemic CCA','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','default_systemic_cca','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(2,2,[1 2]);
     a1 = area(sub_1,ds.DatesNum,smooth_data(el,smoothing_window),'EdgeColor','none','FaceColor',[0.65 0.65 0.65]);
@@ -262,7 +262,7 @@ function plot_sequence(ds,target,id,smoothing_window)
     core.Data = data;
     core.Function = @(subs,data)plot_function(subs,data,is_distance);
 
-    core.OuterTitle = ['Default Measures > ' target ' Time Series'];
+    core.FigureName = ['default_' lower(strrep(target,' ','_')) '_time_series'];
     core.InnerTitle = [target ' Time Series'];
     core.SequenceTitles = ds.FirmNames;
 

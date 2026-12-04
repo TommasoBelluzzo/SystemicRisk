@@ -94,12 +94,12 @@ function t = figure_title_internal(f,s)
         delete(title);
     end
 
-    axes('Position',[0 1 1 1],'Tag','FigureTitle','Visible','off');
-    t_internal = text(0.5000,-0.0157,s,'FontSize',f_font_size,'HorizontalAlignment','center');
+    title_axis = axes('Parent',f,'Position',[0 1 1 1],'Tag','FigureTitle','Visible','off');
+    t_internal = text(title_axis,0.5000,-0.0157,s,'FontSize',f_font_size,'HorizontalAlignment','center');
 
     set(f,'NextPlot',next_plot);
 
-    axes(gca());
+    axes(title_axis);
 
     if (nargout == 1)
         t = t_internal;

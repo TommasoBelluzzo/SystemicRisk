@@ -25,7 +25,7 @@ end
 
 function sequential_plot_internal(core,id)
 
-    f = figure('Name',core.OuterTitle,'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name',core.FigureName,'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     button_prev = uicontrol('Parent',f,'String','Previous','Style','pushbutton','Callback',@switch_time_series);
     set(button_prev,'Enable','off','FontSize',11,'Units','normalized','Position',[0.01 0.94 0.05 0.04]);
@@ -170,7 +170,7 @@ function core = validate_core(core)
     validate_field(core,'Data',{'cell'},{'2d' 'nonempty' 'size' [NaN n]},{'double'},{'real' 'nonempty'});
     validate_field(core,'Function',{'function_handle'},{'scalar'},{},{});
 
-    validate_field(core,'OuterTitle',{'char'},{'nonempty' 'size' [1 NaN]},{},{});
+    validate_field(core,'FigureName',{'char'},{'nonempty' 'size' [1 NaN]},{},{});
     validate_field(core,'InnerTitle',{'char'},{'nonempty' 'size' [1 NaN]},{},{});
     validate_field(core,'SequenceTitles',{'cellstr'},{'nonempty' 'size' [1 n]},{},{});
 

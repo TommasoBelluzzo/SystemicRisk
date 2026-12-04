@@ -1,7 +1,7 @@
 % Draws a minimal figure for execution lifecycle tests.
 
-function draw_analysis_fixture(id)
+function draw_analysis_fixture(id,name)
 
-    figure('Name','Fixture','Tag',id,'Visible','off');
+    figure('Name',name,'Tag',id,'Visible','off');
 
 end

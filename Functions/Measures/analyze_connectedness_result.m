@@ -62,24 +62,24 @@ function plot_indicators(ds,id,smoothing_window)
         label = [' (SST=' num2str(ds.SST) ', K=' num2str(ds.K) ')'];
     end
 
-    f = figure('Name','Connectedness Measures > Indicators','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','connectedness_indicators','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
-    sub_1 = subplot(2,1,1);
+    sub_1 = subplot(2,1,1,'Parent',f);
     p1 = plot(sub_1,ds.DatesNum,dci);
-    hold on;
+    hold(sub_1,'on');
         p2 = plot(sub_1,ds.DatesNum,repmat(ds.K,[ds.T 1]),'Color',[1.000 0.400 0.400]);
-    hold off;
+    hold(sub_1,'off');
     set(sub_1,'XLim',[ds.DatesNum(1) ds.DatesNum(end)],'XTickLabelRotation',45);
     set(sub_1,'XGrid','on','YGrid','on');
     legend(sub_1,[p1 p2],'Indicator','Threshold','Location','eastoutside');
     title(sub_1,['DCI' label]);
 
-    sub_2 = subplot(2,1,2);
+    sub_2 = subplot(2,1,2,'Parent',f);
     a1 = area(sub_2,ds.DatesNum,threshold,'EdgeColor','none','FaceColor',[1.000 0.400 0.400]);
-    hold on;
+    hold(sub_2,'on');
         a2 = area(sub_2,ds.DatesNum,cio,'EdgeColor','none','FaceColor','b');
         a3 = area(sub_2,ds.DatesNum,cioo,'EdgeColor','none','FaceColor',[0.678 0.922 1]);
-    hold off;
+    hold(sub_2,'off');
     set(sub_2,'XLim',[ds.DatesNum(1) ds.DatesNum(end)],'XTickLabelRotation',45,'YLim',[0 connections_max]);
     legend(sub_2,[a2 a3 a1],'CIO','CIOO','Threshold Exceeded','Location','eastoutside');
     title(sub_2,['Connections' label]);
@@ -130,7 +130,7 @@ function plot_network(ds,id)
     x = [xy(i,1) xy(j,1)].';
     y = [xy(i,2) xy(j,2)].';
 
-    f = figure('Name','Connectedness Measures > Network Graph','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','connectedness_network_graph','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub = subplot(100,1,10:100);
     nodes = gobjects(ds.N,1);
@@ -176,7 +176,7 @@ function plot_adjacency_matrix(ds,id)
 
     off = ds.N + 0.5;
 
-    f = figure('Name','Connectedness Measures > Average Adjacency Matrix','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','connectedness_average_adjacency_matrix','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     pcolor(am);
     colormap([1 1 1; 0.65 0.65 0.65; 0.749 0.862 0.933]);
@@ -210,7 +210,7 @@ function plot_centralities(ds,id)
     [clc,order] = sort(ds.AverageClusteringCoefficients);
     clc_names = ds.FirmNames(order);
 
-    f = figure('Name','Connectedness Measures > Average Centrality Measures','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','connectedness_average_centrality_measures','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(2,3,1);
     bar(sub_1,seq,bc,'FaceColor',[0.749 0.862 0.933]);

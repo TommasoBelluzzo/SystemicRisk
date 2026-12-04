@@ -112,7 +112,7 @@ function plot_measures(ds,id,smoothing_window)
     core.Data = data;
     core.Function = @(subs,data)plot_function(subs,data,ct,c1,c2);
 
-    core.OuterTitle = 'Measures Comparison > Measures';
+    core.FigureName = 'comparison_measures';
     core.InnerTitle = 'Measures Time Series';
     core.SequenceTitles = sequence_titles;
 
@@ -187,7 +187,7 @@ function plot_similarity(ds,target,id)
     s_y = s_y(:) + 0.5;
     s_text = cellstr(num2str(m(:),'%.2f'));
 
-    f = figure('Name',['Measures Comparison > ' target],'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name',['comparison_' lower(strrep(target,' ','_'))],'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     pcolor([s zeros(n,1); zeros(1,n+1)]);
     colormap([1 1 1; 0.65 0.65 0.65; 0.749 0.862 0.933]);
@@ -226,7 +226,7 @@ function plot_scores_gc(ds,id)
     data_labels = ds.MLabels;
     data = ds.GCData;
 
-    f = figure('Name','Measures Comparison > Granger-causality','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','comparison_granger_causality','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(1,2,1);
     bar(sub_1,seq,scores,'FaceColor',[0.749 0.862 0.933]);
@@ -293,7 +293,7 @@ function plot_scores_lm(ds,id)
         lma_label = 'N';
     end
 
-    f = figure('Name','Measures Comparison > Logistic Model','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','comparison_logistic_model','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     b = bar(seq,scores,'FaceColor',[0.749 0.862 0.933]);
     t = title('Scores');
@@ -330,7 +330,7 @@ function plot_scores_pps(ds,id)
     labels = ds.MLabels(order);
     pps = ds.PPSData(order);
 
-    f = figure('Name','Measures Comparison > Predictive Power Score Model','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','comparison_predictive_power_score_model','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     b = bar(seq,scores,'FaceColor',[0.749 0.862 0.933]);
     t = title('Scores');
@@ -375,7 +375,7 @@ function plot_scores_pd(ds,id)
     data_labels = ds.MLabels;
     data = ds.PDData;
 
-    f = figure('Name','Measures Comparison > Price Discovery','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','comparison_price_discovery','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     sub_1 = subplot(1,2,1);
     bar(sub_1,seq,scores,'FaceColor',[0.749 0.862 0.933]);
@@ -459,7 +459,7 @@ function plot_scores_overall(ds,id)
         ctooltips{i} = strjoin(ctooltip,newline);
     end
 
-    f = figure('Name','Measures Comparison > Overall Scores','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+    f = figure('Name','comparison_overall_scores','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     b = bar(seq,scores,'FaceColor',[0.749 0.862 0.933]);
     t = title(['Score Coefficients: ' strjoin(ctitles,' | ')]);

@@ -280,7 +280,6 @@ function [counts,errors] = execute_analysis(identifier,directory,analyzer)
 
     counts = struct('Family',identifier,'Saved',0,'Failed',0);
     errors = struct('Family',{},'Stage',{},'Identifier',{},'Message',{},'Stack',{});
-    plot_index = 0;
     rng_state = rng();
     cleanup_rng = onCleanup(@()rng(rng_state));
 
@@ -297,8 +296,7 @@ function [counts,errors] = execute_analysis(identifier,directory,analyzer)
 
     function plot_one(handle)
 
-        plot_index = plot_index + 1;
-        [saved,failed] = safe_plot(handle,directory,identifier,plot_index);
+        [saved,failed] = safe_plot(handle,directory);
         counts.Saved = counts.Saved + saved;
         counts.Failed = counts.Failed + failed;
 
