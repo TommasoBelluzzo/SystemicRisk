@@ -26,6 +26,9 @@ function setupOnce(test_case)
 
     test_case.TestData.Source = fileread(fullfile(root,'Tests','Integration','Fixtures','configuration.json'));
     test_case.TestData.VersionPath = fullfile(root,'VERSION');
+    test_case.TestData.PlottingPath = fullfile(root,'Functions','Plotting');
+    test_case.TestData.PlotStubPath = fullfile(root,'Tests','Fixtures','Plotting');
+    install_analysis_fixtures(test_case);
 
 end
 
@@ -49,7 +52,6 @@ function setup(test_case)
     test_case.TestData.Dataset = load_dataset(dataset_path);
     test_case.TestData.SourceBytes = read_bytes(dataset_path);
     test_case.TestData.Configuration = write_configuration(test_case,raw);
-    install_analysis_fixtures(test_case);
 
 end
 
@@ -174,7 +176,7 @@ function test_completed_execution_round_trip(test_case)
     raw.output_directory = 'Archived Results';
     test_case.TestData.Raw = raw;
     [configuration,fixture_result] = install_component_fixture(test_case,false);
-    [results,directory] = execute(test_case,configuration);
+    [results,directory] = execute_with_plots(test_case,configuration);
     assertTrue(test_case,isfolder(directory));
     verifyEqual(test_case,string(fileparts(directory)),configuration.OutputDirectory);
     verifyTrue(test_case,isfile(fullfile(directory,'component.mat')));
@@ -385,10 +387,9 @@ end
 function test_partial_plot_success(test_case)
 
     [configuration,~] = install_component_fixture(test_case,false);
-    write_analysis_fixture(test_case,"analyze_component_result", ...
+    install_analysis_override(test_case,"analyze_component_result", ...
         ["    plotter(@(~)error('SystemicRisk:TestPlotFailure','Expected plotting failure.'));"; ...
          "    plotter(@(id)figure('Name','Fixture','Tag',id,'Visible','off'));" ]);
-    clear analyze_component_result;
     [~,directory] = execute_expected_diagnostic(test_case,configuration,'Expected plotting failure.');
     contents = load(fullfile(directory,'execution.mat'),'execution');
     execution = contents.execution;
@@ -405,9 +406,8 @@ function test_analysis_failure_recovery(test_case)
 
     install_component_fixture(test_case,false);
     configuration = install_connectedness_dataset(test_case,true);
-    write_analysis_fixture(test_case,"analyze_component_result", ...
+    install_analysis_override(test_case,"analyze_component_result", ...
         "    plotter(@(~)error('SystemicRisk:TestPlotFailure','Expected plotting failure.'));");
-    clear analyze_component_result;
     [results,directory] = execute_expected_diagnostic(test_case,configuration,'Expected plotting failure.');
     contents = load(fullfile(directory,'execution.mat'),'execution');
     execution = contents.execution;
@@ -427,9 +427,8 @@ end
 function test_dataset_analysis_failure_recovery(test_case)
 
     [configuration,~] = install_component_fixture(test_case,false);
-    write_analysis_fixture(test_case,"analyze_dataset", ...
+    install_analysis_override(test_case,"analyze_dataset", ...
         "    error('SystemicRisk:TestDatasetAnalysisFailure','Expected dataset analysis failure.');");
-    clear analyze_dataset;
     [results,directory] = execute_expected_diagnostic(test_case,configuration,'Expected dataset analysis failure.');
     contents = load(fullfile(directory,'execution.mat'),'execution');
     execution = contents.execution;
@@ -445,14 +444,13 @@ function test_analysis_order(test_case)
 
     install_component_fixture(test_case,false);
     configuration = install_connectedness_dataset(test_case,true);
-    write_analysis_fixture(test_case,"analyze_component_result", ...
+    install_analysis_override(test_case,"analyze_component_result", ...
         ["    root = fileparts(fileparts(mfilename('fullpath')));"; ...
          "    assert(numel(dir(fullfile(root,'Output','*','analysis','dataset_*.fig'))) == 1);"; ...
          "    assert(numel(dir(fullfile(root,'Output','*','component.mat'))) == 1);"; ...
          "    assert(isempty(dir(fullfile(root,'Output','*','connectedness.mat'))));"; ...
          "    plotter(@(id)figure('Name','Fixture','Tag',id,'Visible','off'));" ]);
-    clear analyze_component_result;
-    [~,directory] = execute(test_case,configuration);
+    [~,directory] = execute_with_plots(test_case,configuration);
     contents = load(fullfile(directory,'execution.mat'),'execution');
     execution = contents.execution;
     verifyEqual(test_case,execution.Status,"completed");
@@ -1627,14 +1625,39 @@ end
 function [results,directory] = execute_expected_diagnostic(test_case,configuration,message)
 
     % Capture deliberate failure and cancellation diagnostics only in these tests.
-    [diagnostics,results,directory] = evalc('execute(test_case,configuration)');
+    [diagnostics,results,directory] = evalc('execute_with_plots(test_case,configuration)');
     verifyTrue(test_case,contains(diagnostics,message),diagnostics);
 
 end
 
 function [results,directory] = execute(test_case,configuration)
 
+    % Numerical tests exercise the real runner without rendering or saving FIGs.
+    original_path = path();
+    cleanup = onCleanup(@()restore_plot_path(original_path));
+    addpath(test_case.TestData.PlotStubPath,'-begin');
+    clear safe_plot;
+    assertEqual(test_case,string(which('safe_plot')),fullfile(test_case.TestData.PlotStubPath,'safe_plot.m'));
     [results,directory] = execute_measures(configuration,test_case.TestData.Dataset,test_case.TestData.Root,test_case.TestData.Path);
+
+    % A numerical test must not silently accept an unexpected analysis failure.
+    contents = load(fullfile(directory,'execution.mat'),'execution');
+    verifyTrue(test_case,contents.execution.DatasetAnalyzed);
+    verifyEqual(test_case,contents.execution.AnalyzedFamilies,contents.execution.CompletedFamilies);
+
+end
+
+function [results,directory] = execute_with_plots(test_case,configuration)
+
+    assertEqual(test_case,string(which('safe_plot')),fullfile(test_case.TestData.PlottingPath,'safe_plot.m'));
+    [results,directory] = execute_measures(configuration,test_case.TestData.Dataset,test_case.TestData.Root,test_case.TestData.Path);
+
+end
+
+function restore_plot_path(original_path)
+
+    path(original_path);
+    clear safe_plot;
 
 end
 
@@ -1959,28 +1982,40 @@ end
 
 function install_analysis_fixtures(test_case)
 
-    % Numerical integration tests do not depend on the visual content of the
-    % figures. Use deterministic analyzers with the real safe_plot lifecycle.
-    directory = fullfile(test_case.TestData.Root,'analysis_stubs');
-    mkdir(directory);
-    test_case.TestData.AnalysisStubDirectory = directory;
+    % Reuse immutable analyzer stubs for the entire test suite.
+    fixture = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture());
+    directory = string(fixture.Folder);
     families = get_measure_families();
     names = ["analyze_dataset" "analyze_" + [families.Identifier] + "_result"];
 
     for i = 1:numel(names)
-        write_analysis_fixture(test_case,names(i), ...
-            "    plotter(@(id)figure('Name','Fixture','Tag',id,'Visible','off'));");
+        write_analysis_fixture(directory,names(i),"    plotter(@draw_analysis_fixture);");
     end
 
     test_case.applyFixture(matlab.unittest.fixtures.PathFixture(directory));
+    rehash();
     clear_analysis_fixtures(names);
     test_case.addTeardown(@()clear_analysis_fixtures(names));
 
 end
 
-function write_analysis_fixture(test_case,name,body)
+function install_analysis_override(test_case,name,body)
 
-    path = fullfile(test_case.TestData.AnalysisStubDirectory,name + ".m");
+    % Only lifecycle tests needing special behavior create an override.
+    directory = fullfile(test_case.TestData.Root,'analysis_stubs');
+    mkdir(directory);
+    write_analysis_fixture(directory,name,body);
+    test_case.applyFixture(matlab.unittest.fixtures.PathFixture(directory));
+    rehash();
+    clear_analysis_fixtures(name);
+    test_case.addTeardown(@()clear_analysis_fixtures(name));
+    assertEqual(test_case,string(which(char(name))),fullfile(directory,name + ".m"));
+
+end
+
+function write_analysis_fixture(directory,name,body)
+
+    path = fullfile(directory,name + ".m");
     file_id = fopen(path,'wt');
     assert(file_id ~= -1);
     cleanup = onCleanup(@()fclose(file_id));
@@ -1996,8 +2031,6 @@ function write_analysis_fixture(test_case,name,body)
     end
 
     fprintf(file_id,'end\n');
-    clear cleanup;
-    rehash();
 
 end
 

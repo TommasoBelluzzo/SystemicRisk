@@ -55,7 +55,8 @@ end
 function test_plot_error_cleanup(test_case)
 
     before = findall(groot(),'Type','figure');
-    [saved,failed] = safe_plot(@draw_failed_figure,test_case.TestData.Directory,"dataset",1);
+    [diagnostics,saved,failed] = evalc('safe_plot(@draw_failed_figure,test_case.TestData.Directory,"dataset",1)');
+    verifyTrue(test_case,contains(diagnostics,'Expected plotting failure.'),diagnostics);
     verifyEqual(test_case,[saved failed],[0 1]);
     verifyEqual(test_case,findall(groot(),'Type','figure'),before);
     verifyEmpty(test_case,dir(fullfile(test_case.TestData.Directory,'*.fig')));
@@ -66,7 +67,8 @@ function test_save_error_cleanup(test_case)
 
     before = findall(groot(),'Type','figure');
     missing = fullfile(test_case.TestData.Directory,'missing');
-    [saved,failed] = safe_plot(@draw_test_figure,missing,"dataset",1);
+    [diagnostics,saved,failed] = evalc('safe_plot(@draw_test_figure,missing,"dataset",1)');
+    verifyTrue(test_case,contains(diagnostics,'The following exception occurred in the plotting function ''draw_test_figure'''),diagnostics);
     verifyEqual(test_case,[saved failed],[0 1]);
     verifyEqual(test_case,findall(groot(),'Type','figure'),before);
     verifyEmpty(test_case,dir(fullfile(test_case.TestData.Directory,'*.fig')));
