@@ -233,7 +233,7 @@ function value = compute_logistic(x,y,adjusted)
 
     mdl = fitglm(x,y,'Distribution','binomial','Link','logit');
     ll = mdl.LogLikelihood;
-    mdl0 = fitglm(zeros(numel(y),1),y,'Distribution','binomial','Link','logit');
+    mdl0 = fitglm(x,y,'constant','Distribution','binomial','Link','logit');
     ll0 = mdl0.LogLikelihood;
 
     if (adjusted)
