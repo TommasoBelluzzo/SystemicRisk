@@ -86,7 +86,7 @@ function test_insufficient_component_sample(test_case)
 
     configuration = test_case.TestData.Configuration;
     rng_before = rng();
-    [results,~] = execute(test_case,configuration);
+    [results,~] = execute_expected_diagnostic(test_case,configuration,'component (computation):');
     verifyEmpty(test_case,fieldnames(results));
     verifyEqual(test_case,rng(),rng_before);
     verifyEqual(test_case,load_dataset(configuration.Dataset),test_case.TestData.Dataset);
@@ -153,9 +153,9 @@ end
 function test_failed_executions_are_distinct(test_case)
 
     configuration = test_case.TestData.Configuration;
-    [results,~] = execute(test_case,configuration);
+    [results,~] = execute_expected_diagnostic(test_case,configuration,'component (computation):');
     verifyEmpty(test_case,fieldnames(results));
-    [results,~] = execute(test_case,configuration);
+    [results,~] = execute_expected_diagnostic(test_case,configuration,'component (computation):');
     verifyEmpty(test_case,fieldnames(results));
     entries = dir(fullfile(configuration.OutputDirectory,'*','execution.mat'));
     assertEqual(test_case,numel(entries),2);
@@ -244,10 +244,13 @@ end
 function test_cancelled_execution(test_case)
 
     [configuration,~] = install_component_fixture(test_case,true);
-    [results,directory] = execute(test_case,configuration);
+    [results,directory] = execute_expected_diagnostic(test_case,configuration,'Component Measures execution was cancelled.');
     verifyEmpty(test_case,fieldnames(results));
     contents = load(fullfile(directory,'execution.mat'),'execution');
     verifyEqual(test_case,contents.execution.Status,"cancelled");
+    verifyEmpty(test_case,contents.execution.Errors);
+    verifyEmpty(test_case,contents.execution.CompletedFamilies);
+    verifyEmpty(test_case,contents.execution.AnalyzedFamilies);
     verifyFalse(test_case,isfile(fullfile(directory,'component.mat')));
 
 end
@@ -363,7 +366,7 @@ function test_multi_family_failure(test_case)
     raw = test_case.TestData.Raw;
     raw.measures.connectedness.window_length = 252;
     configuration = write_configuration(test_case,raw);
-    [results,directory] = execute(test_case,configuration);
+    [results,directory] = execute_expected_diagnostic(test_case,configuration,'connectedness (computation):');
     contents = load(fullfile(directory,'execution.mat'),'execution');
     execution = contents.execution;
     verifyEqual(test_case,execution.Status,"partial");
@@ -386,7 +389,7 @@ function test_partial_plot_success(test_case)
         ["    plotter(@(~)error('SystemicRisk:TestPlotFailure','Expected plotting failure.'));"; ...
          "    plotter(@(id)figure('Name','Fixture','Tag',id,'Visible','off'));" ]);
     clear analyze_component_result;
-    [~,directory] = execute(test_case,configuration);
+    [~,directory] = execute_expected_diagnostic(test_case,configuration,'Expected plotting failure.');
     contents = load(fullfile(directory,'execution.mat'),'execution');
     execution = contents.execution;
     verifyEqual(test_case,execution.Status,"completed");
@@ -405,7 +408,7 @@ function test_analysis_failure_recovery(test_case)
     write_analysis_fixture(test_case,"analyze_component_result", ...
         "    plotter(@(~)error('SystemicRisk:TestPlotFailure','Expected plotting failure.'));");
     clear analyze_component_result;
-    [results,directory] = execute(test_case,configuration);
+    [results,directory] = execute_expected_diagnostic(test_case,configuration,'Expected plotting failure.');
     contents = load(fullfile(directory,'execution.mat'),'execution');
     execution = contents.execution;
     verifyEqual(test_case,execution.Status,"partial");
@@ -427,7 +430,7 @@ function test_dataset_analysis_failure_recovery(test_case)
     write_analysis_fixture(test_case,"analyze_dataset", ...
         "    error('SystemicRisk:TestDatasetAnalysisFailure','Expected dataset analysis failure.');");
     clear analyze_dataset;
-    [results,directory] = execute(test_case,configuration);
+    [results,directory] = execute_expected_diagnostic(test_case,configuration,'Expected dataset analysis failure.');
     contents = load(fullfile(directory,'execution.mat'),'execution');
     execution = contents.execution;
     verifyEqual(test_case,execution.Status,"partial");
@@ -474,10 +477,11 @@ function test_multi_family_cancellation(test_case)
     clear run_connectedness;
     test_case.addTeardown(@()clear_connectedness_runner());
     assertEqual(test_case,string(which('run_connectedness')),stub_path);
-    [results,directory] = execute(test_case,configuration);
+    [results,directory] = execute_expected_diagnostic(test_case,configuration,'Connectedness Measures execution was cancelled.');
     verifyEqual(test_case,fieldnames(results),{'Component'});
     contents = load(fullfile(directory,'execution.mat'),'execution');
     verifyEqual(test_case,contents.execution.Status,"cancelled");
+    verifyEmpty(test_case,contents.execution.Errors);
     verifyEqual(test_case,contents.execution.CompletedFamilies,"component");
     verifyEqual(test_case,contents.execution.AnalyzedFamilies,"component");
     verifyTrue(test_case,isfile(fullfile(directory,'component.mat')));
@@ -1617,6 +1621,14 @@ function test_dip_minimum_uniqueness(test_case)
     alternative = distress_insurance_premium(inputs{:},0.01);
     verifyTrue(test_case,isreal(alternative) && isfinite(alternative) && alternative >= 0);
     clear cleanup_stream;
+
+end
+
+function [results,directory] = execute_expected_diagnostic(test_case,configuration,message)
+
+    % Capture deliberate failure and cancellation diagnostics only in these tests.
+    [diagnostics,results,directory] = evalc('execute(test_case,configuration)');
+    verifyTrue(test_case,contains(diagnostics,message),diagnostics);
 
 end
 

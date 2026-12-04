@@ -11,7 +11,7 @@ end
 
 function checkTask(context)
 
-    sources = ["Core" "Functions" "Tests" "analyze.m" "initialize.m" "run.m" "buildfile.m"];
+    sources = ["Core" "Functions" "Tests" "run.m" "buildfile.m"];
     errors = 0;
 
     for i = 1:numel(sources)
