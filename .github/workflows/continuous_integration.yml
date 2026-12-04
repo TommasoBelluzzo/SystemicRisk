@@ -29,7 +29,7 @@ jobs:
         uses: matlab-actions/setup-matlab@v3
         with:
           release: ${{ matrix.release }}
-          products: Statistics_and_Machine_Learning_Toolbox Optimization_Toolbox
+          products: Statistics_and_Machine_Learning_Toolbox Optimization_Toolbox Image_Processing_Toolbox Econometrics_Toolbox
       - name: Code Analysis
         uses: matlab-actions/run-build@v3
         with:

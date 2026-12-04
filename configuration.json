@@ -1,5 +1,5 @@
 {
-  "dataset": "Datasets/Example_Large.mat",
+  "dataset": "Datasets/example_large.mat",
   "output_directory": "Output",
   "execution": {
     "mode": "parallel",

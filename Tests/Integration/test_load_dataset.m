@@ -26,7 +26,7 @@ end
 function test_example_datasets(test_case)
 
     root = test_case.TestData.Root;
-    names = ["Example_Large","Example_Small_1","Example_Small_2","Example_Small_3"];
+    names = ["example_large","example_small_1","example_small_2","example_small_3"];
 
     for i = 1:numel(names)
         dataset = load_dataset(fullfile(root,"Datasets",names(i) + ".mat"));
