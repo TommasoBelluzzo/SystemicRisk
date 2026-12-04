@@ -11,7 +11,7 @@
 % failed = The number of plotting or saving failures.
 %
 % [NOTES]
-% Without a destination, successful figures remain open for legacy Comparison.
+% Without a destination, successful figures remain open.
 % With a destination, only figures owned by this plotting function are closed.
 
 function [saved,failed] = safe_plot(handle,analysis_directory,identifier,plot_index)

@@ -33,7 +33,8 @@ function test_valid_configuration(test_case)
     verifyEqual(test_case,configuration.Execution.Workers,"auto");
     verifyEqual(test_case,configuration.Execution.RandomSeed,22);
     verifyTrue(test_case,configuration.Measures.Component.Enabled);
-    verifyFalse(test_case,configuration.Comparison.Enabled);
+    verifyFalse(test_case,isfield(configuration.Comparison,'Enabled'));
+    verifyFalse(test_case,isfield(configuration.Measures.Component,'Compare'));
     verifyEqual(test_case,numel(fieldnames(configuration.Measures)),11);
     verifyEqual(test_case,configuration.Measures.Default.MinimumUniqueness,0.005);
 
@@ -249,21 +250,15 @@ function test_comparison_dependency(test_case)
 
     raw = jsondecode(test_case.TestData.Source);
     raw.comparison.enabled = true;
-    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InvalidConfigurationValue');
+    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:UnknownField');
 
 end
 
-function test_comparison_window_consistency(test_case)
+function test_comparison_window_consistency_deferred(test_case)
 
     raw = jsondecode(test_case.TestData.Source);
-    raw.comparison.enabled = true;
-    raw.measures.component.compare = true;
     raw.measures.connectedness.enabled = true;
-    raw.measures.connectedness.compare = true;
     raw.measures.connectedness.window_length = 126;
-    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InconsistentComparisonConfiguration');
-
-    raw.measures.connectedness.compare = false;
     configuration = load_source(test_case,jsonencode(raw));
     verifyEqual(test_case,configuration.Measures.Connectedness.WindowLength,126);
 
@@ -281,10 +276,9 @@ end
 function test_cross_quantilogram_comparison(test_case)
 
     raw = jsondecode(test_case.TestData.Source);
-    raw.comparison.enabled = true;
     raw.measures.cross_quantilogram.enabled = true;
     raw.measures.cross_quantilogram.compare = true;
-    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InvalidConfigurationValue');
+    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:UnknownField');
 
 end
 

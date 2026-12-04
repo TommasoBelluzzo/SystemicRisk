@@ -48,8 +48,6 @@ end
 
 function [h0,stat,cv,lag_r,lag_u] = granger_causality_internal(x,y,a,lag_max,lag_sel)
 
-    up = isempty(getCurrentTask());
-
     tx = numel(x);
     ty = numel(y);
     t = min(tx,ty);
@@ -78,78 +76,40 @@ function [h0,stat,cv,lag_r,lag_u] = granger_causality_internal(x,y,a,lag_max,lag
     k_r = zeros(lag_max,1);
     rss_r = zeros(lag_max,1);
 
-    if (up)
-        parfor i = 1:lag_max
-            xb_i = xb(:,i);
-            tmp_i = tmp(:,i);
+    for i = 1:lag_max
+        xb_i = xb(:,i);
+        tmp_i = tmp(:,i);
 
-            y_star =  tmp_i((i + 1):t);
-            x_star = [ones(t - i,1) zeros(t - i,i)];
+        y_star =  tmp_i((i + 1):t);
+        x_star = [ones(t - i,1) zeros(t - i,i)];
 
-            for j = 1:i
-                x_star(:,j + 1) = xb_i((i - j + 1):(t - j));
-            end
-
-            [~,~,e] = regress(y_star,x_star);  
-            e(isnan(e)) = []; 
-
-            y_valid = y_star;
-            y_valid(isnan(y_star) | any(isnan(x_star),2)) = [];
-
-            d = i + 1;
-            k = numel(y_valid);
-            sse = e.' * e;
-
-            switch (lag_sel)
-                case 'AIC'
-                    crit_r(i) = (k * log(sse / k)) + (2 * d);
-                case 'BIC'
-                    crit_r(i) = (k * log(sse / k)) + (log(k) * d);
-                case 'FPE'
-                    crit_r(i) = (k * log(sse / k)) + log((k + d + 1) / (k - d - 1));
-                otherwise
-                    crit_r(i) = (k * log(sse / k)) + (2 * log(log(k)) * d);
-            end
-
-            k_r(i) = k;
-            rss_r(i) = sse;
+        for j = 1:i
+            x_star(:,j + 1) = xb_i((i - j + 1):(t - j));
         end
-    else
-        for i = 1:lag_max
-            xb_i = xb(:,i);
-            tmp_i = tmp(:,i);
 
-            y_star =  tmp_i((i + 1):t);
-            x_star = [ones(t - i,1) zeros(t - i,i)];
+        [~,~,e] = regress(y_star,x_star);
+        e(isnan(e)) = [];
 
-            for j = 1:i
-                x_star(:,j + 1) = xb_i((i - j + 1):(t - j));
-            end
+        y_valid = y_star;
+        y_valid(isnan(y_star) | any(isnan(x_star),2)) = [];
 
-            [~,~,e] = regress(y_star,x_star);  
-            e(isnan(e)) = []; 
+        d = i + 1;
+        k = numel(y_valid);
+        sse = e.' * e;
 
-            y_valid = y_star;
-            y_valid(isnan(y_star) | any(isnan(x_star),2)) = [];
-
-            d = i + 1;
-            k = numel(y_valid);
-            sse = e.' * e;
-
-            switch (lag_sel)
-                case 'AIC'
-                    crit_r(i) = (k * log(sse / k)) + (2 * d);
-                case 'BIC'
-                    crit_r(i) = (k * log(sse / k)) + (log(k) * d);
-                case 'FPE'
-                    crit_r(i) = (k * log(sse / k)) + log((k + d + 1) / (k - d - 1));
-                otherwise
-                    crit_r(i) = (k * log(sse / k)) + (2 * log(log(k)) * d);
-            end
-
-            k_r(i) = k;
-            rss_r(i) = sse;
+        switch (lag_sel)
+            case 'AIC'
+                crit_r(i) = (k * log(sse / k)) + (2 * d);
+            case 'BIC'
+                crit_r(i) = (k * log(sse / k)) + (log(k) * d);
+            case 'FPE'
+                crit_r(i) = (k * log(sse / k)) + log((k + d + 1) / (k - d - 1));
+            otherwise
+                crit_r(i) = (k * log(sse / k)) + (2 * log(log(k)) * d);
         end
+
+        k_r(i) = k;
+        rss_r(i) = sse;
     end
 
     [~,lag_r] = min(crit_r);
@@ -158,96 +118,49 @@ function [h0,stat,cv,lag_r,lag_u] = granger_causality_internal(x,y,a,lag_max,lag
     k_u = zeros(lag_max,1);
     rss_u = zeros(lag_max,1);
 
-    if (up)
-        parfor i = 1:lag_max
-            lag_e = max(i,lag_r);
-            fob = lag_e + 1;
-            obs = t - lag_e;
+    for i = 1:lag_max
+        lag_e = max(i,lag_r);
+        fob = lag_e + 1;
+        obs = t - lag_e;
 
-            xb_i = xb(:,i);
-            yb_i = yb(:,i);
-            tmp_i = tmp(:,i);
+        xb_i = xb(:,i);
+        yb_i = yb(:,i);
+        tmp_i = tmp(:,i);
 
-            y_star = tmp_i(fob:t) ;
-            x_star = [ones(obs,1) zeros(obs,lag_r) zeros(obs,i)];
+        y_star = tmp_i(fob:t) ;
+        x_star = [ones(obs,1) zeros(obs,lag_r) zeros(obs,i)];
 
-            for j = 1:lag_r
-                x_star(:,j + 1) = xb_i((fob - j):((fob - j) + obs - 1));
-            end
-
-            for j = 1:i
-                x_star(:,j + lag_r + 1) = yb_i((fob - j):((fob - j) + obs - 1));
-            end
-
-            [~,~,e] = regress(y_star,x_star);
-            e(isnan(e)) = [];
-
-            y_valid = y_star;
-            y_valid(isnan(y_star) | any(isnan(x_star),2)) = [];
-
-            d = i + lag_r + 1;
-            k = numel(y_valid);
-            sse = e.' * e;
-
-            switch (lag_sel)
-                case 'AIC'
-                    crit_u(i) = (k * log(sse / k)) + (2 * d);
-                case 'BIC'
-                    crit_u(i) = (k * log(sse / k)) + (log(k) * d);
-                case 'FPE'
-                    crit_u(i) = (k * log(sse / k)) + log((k + d + 1) / (k - d - 1));
-                otherwise
-                    crit_u(i) = (k * log(sse / k)) + (2 * log(log(k)) * d);
-            end
-
-            k_u(i) = k;
-            rss_u(i) = sse;
+        for j = 1:lag_r
+            x_star(:,j + 1) = xb_i((fob - j):((fob - j) + obs - 1));
         end
-    else
-        for i = 1:lag_max
-            lag_e = max(i,lag_r);
-            fob = lag_e + 1;
-            obs = t - lag_e;
 
-            xb_i = xb(:,i);
-            yb_i = yb(:,i);
-            tmp_i = tmp(:,i);
-
-            y_star = tmp_i(fob:t) ;
-            x_star = [ones(obs,1) zeros(obs,lag_r) zeros(obs,i)];
-
-            for j = 1:lag_r
-                x_star(:,j + 1) = xb_i((fob - j):((fob - j) + obs - 1));
-            end
-
-            for j = 1:i
-                x_star(:,j + lag_r + 1) = yb_i((fob - j):((fob - j) + obs - 1));
-            end
-
-            [~,~,e] = regress(y_star,x_star);
-            e(isnan(e)) = [];
-
-            y_valid = y_star;
-            y_valid(isnan(y_star) | any(isnan(x_star),2)) = [];
-
-            d = i + lag_r + 1;
-            k = numel(y_valid);
-            sse = e.' * e;
-
-            switch (lag_sel)
-                case 'AIC'
-                    crit_u(i) = (k * log(sse / k)) + (2 * d);
-                case 'BIC'
-                    crit_u(i) = (k * log(sse / k)) + (log(k) * d);
-                case 'FPE'
-                    crit_u(i) = (k * log(sse / k)) + log((k + d + 1) / (k - d - 1));
-                otherwise
-                    crit_u(i) = (k * log(sse / k)) + (2 * log(log(k)) * d);
-            end
-
-            k_u(i) = k;
-            rss_u(i) = sse;
+        for j = 1:i
+            x_star(:,j + lag_r + 1) = yb_i((fob - j):((fob - j) + obs - 1));
         end
+
+        [~,~,e] = regress(y_star,x_star);
+        e(isnan(e)) = [];
+
+        y_valid = y_star;
+        y_valid(isnan(y_star) | any(isnan(x_star),2)) = [];
+
+        d = i + lag_r + 1;
+        k = numel(y_valid);
+        sse = e.' * e;
+
+        switch (lag_sel)
+            case 'AIC'
+                crit_u(i) = (k * log(sse / k)) + (2 * d);
+            case 'BIC'
+                crit_u(i) = (k * log(sse / k)) + (log(k) * d);
+            case 'FPE'
+                crit_u(i) = (k * log(sse / k)) + log((k + d + 1) / (k - d - 1));
+            otherwise
+                crit_u(i) = (k * log(sse / k)) + (2 * log(log(k)) * d);
+        end
+
+        k_u(i) = k;
+        rss_u(i) = sse;
     end
 
     [~,lag_u] = min(crit_u);
@@ -262,7 +175,7 @@ function [h0,stat,cv,lag_r,lag_u] = granger_causality_internal(x,y,a,lag_max,lag
     df = (k_u(lag_u) - lag_r + lag_u + 1);
     f_den = max(rss_u(lag_u,:) / df,0);
 
-    if ((f_den > 0.0) && (df > 0)) 
+    if ((f_den > 0.0) && (df > 0))
         stat = f_num / f_den;
         cv = finv(1 - a,lag_u,df);
         h0 = stat <= cv;

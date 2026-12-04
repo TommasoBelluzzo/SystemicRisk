@@ -115,7 +115,7 @@ function lag = select_lag_order(data,lag_max,lag_sel)
 
         r = zeros(k,2);
 
-        parfor j = 1:2
+        for j = 1:2
             [~,~,e] = regress(data_y(:,j),data_x);
             r(:,j) = e;
         end

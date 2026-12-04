@@ -76,11 +76,8 @@ Each configuration requires the following common fields in addition to the famil
 | Name      | Type      | Domain                    | Description                                                                       |
 | --------- | --------- | ------------------------- | --------------------------------------------------------------------------------- |
 | `enabled` | `boolean` | Either `true` or `false`. | A flag indicating whether the measures of the family are computed.                |
-| `compare` | `boolean` | Either `true` or `false`. | A flag indicating whether the measure family is included in comparative analysis. |
 
 * At least one measure family must be enabled when running computations.
-* If `compare` is `true`, `enabled` must be `true`.
-* If `compare` is `true`, `comparison.enabled` must be `true`.
 
 ### 5.1. Bubbles Detection (`bubbles_detection`)
 
@@ -137,7 +134,7 @@ Each configuration requires the following common fields in addition to the famil
 The fields `significance_level_sb` and `bootstrap_iterations` apply only when `confidence_method` is `stationary_bootstrap`.\
 The fields `significance_level_sn` and `min_subsample_fraction` apply only when `confidence_method` is `self_normalization`.
 
-The `compare` field must be `false`.
+Cross Quantilogram does not participate in comparative analysis.
 
 ### 5.6. Cross-Sectional (`cross_sectional`)
 
@@ -219,7 +216,6 @@ At least one of `two_states`, `three_states` or `four_states` must be `true` whe
 
 | Name                      | Type      | Domain                                   | Description                                                        |
 | ------------------------- | --------- | ---------------------------------------- | ------------------------------------------------------------------ |
-| `enabled`                 | `boolean` | Either `true` or `false`.                | A flag indicating whether comparative analysis is performed.       |
 | `cutoff`                  | `integer` | Value in range `[1, T - 99]`.            | The index of the first retained observation (one-based).           |
 | `granger_weight`          | `decimal` | Value in range `[0.0, ∞)`.               | The Granger-causality score weight.                                |
 | `logistic_weight`         | `decimal` | Value in range `[0.0, ∞)`.               | The logistic regression score weight.                              |
@@ -232,6 +228,9 @@ At least one of `two_states`, `three_states` or `four_states` must be `true` whe
 | `predictive_power_folds`  | `integer` | Value in range `[2, 10]`.                | The number of `Predictive Power Score` cross-validation folds.     |
 | `price_discovery_metric`  | `string`  | Either `gonzalo_granger` or `hasbrouck`. | The price discovery metric.                                        |
 
-* If `enabled` is `true`, at least one measure family must have `compare` set to `true`.
+* Comparison runs automatically after all enabled families have been attempted and analyzed, provided at least two eligible families completed successfully. Cross Quantilogram is excluded. Cancellation prevents further execution.
+* Comparison consumes finalized, unsmoothed indicators. Its standardized time series, similarity matrices and applicable scores are saved in `comparison.mat`; plots are saved in `analysis`.
+* Comparison is included in the manifest once eligible. A computation or analysis failure is recoverable and makes the execution partial.
+* Retained indicators must be finite. Constant indicators standardize to zero; undefined pairwise diagnostics have no wins. Crisis-based scoring requires both crisis and non-crisis observations in the retained sample.
 * At least one score weight must be positive; a value of `0` disables the corresponding scoring method.
-* Measure families participating in comparative analysis must use identical values for semantically equivalent configuration parameters.
+* Successfully completed participating families must use identical values for semantically equivalent configuration parameters. This is checked when Comparison starts, not when loading the configuration.

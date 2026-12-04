@@ -46,6 +46,11 @@ function setup(test_case)
     raw.execution.mode = 'serial';
     raw.execution.show_progress = false;
     raw.output_directory = 'Output';
+    raw.comparison.cutoff = 101;
+    raw.comparison.max_lag = 1;
+    raw.comparison.logistic_weight = 0;
+    raw.comparison.predictive_power_weight = 0;
+    raw.comparison.price_discovery_weight = 0;
     test_case.TestData.Root = root;
     test_case.TestData.Path = fullfile(root,'configuration.json');
     test_case.TestData.Raw = raw;
@@ -64,11 +69,14 @@ function test_no_enabled_families(test_case)
 
 end
 
-function test_unmigrated_operations(test_case)
+function test_single_family_skips_comparison(test_case)
 
-    configuration = test_case.TestData.Configuration;
-    configuration.Comparison.Enabled = true;
-    verifyError(test_case,@()execute(test_case,configuration),'SystemicRisk:UnsupportedExecution');
+    [configuration,~] = install_component_fixture(test_case,false);
+    [results,directory] = execute(test_case,configuration);
+    verifyFalse(test_case,isfield(results,'Comparison'));
+    verifyFalse(test_case,isfile(fullfile(directory,'comparison.mat')));
+    contents = load(fullfile(directory,'execution.mat'),'execution');
+    verifyEqual(test_case,contents.execution.ExpectedFamilies,"component");
 
 end
 
@@ -347,17 +355,41 @@ function test_multi_family_execution(test_case)
     [~,fixture_result] = install_component_fixture(test_case,false);
     configuration = install_connectedness_dataset(test_case,true);
     [results,directory] = execute(test_case,configuration);
-    assertEqual(test_case,fieldnames(results),{'Component';'Connectedness'});
+    assertEqual(test_case,fieldnames(results),{'Component';'Connectedness';'Comparison'});
     verifyTrue(test_case,isfile(fullfile(directory,'component.mat')));
     verifyTrue(test_case,isfile(fullfile(directory,'connectedness.mat')));
     verifyEqual(test_case,results.Component.AbsorptionRatio,fixture_result.AbsorptionRatio);
     verifyEqual(test_case,results.Component.ExecutionSerial,results.Connectedness.ExecutionSerial);
     verifyEqual(test_case,results.Component.ExecutionDate,results.Connectedness.ExecutionDate);
     [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
-    verifyEqual(test_case,manifest.ExpectedFamilies,["component","connectedness"]);
+    verifyEqual(test_case,manifest.ExpectedFamilies,["component","connectedness","comparison"]);
     verifyEqual(test_case,manifest.CompletedFamilies,manifest.ExpectedFamilies);
     verifyEqual(test_case,manifest.Status,"completed");
+    verifyTrue(test_case,isfile(fullfile(directory,'comparison.mat')));
+    verifyEqual(test_case,results.Comparison.ExecutionSerial,results.Component.ExecutionSerial);
+    verifyEqual(test_case,unique(results.Comparison.MeasureFamilies,'stable'),["component","connectedness"]);
+    verifyEqual(test_case,results.Comparison.ObservationIndices,(configuration.Comparison.Cutoff:numel(test_case.TestData.Dataset.Dates)).');
     verifyTrue(test_case,isequaln(loaded,results));
+
+end
+
+function test_comparison_failure_recovery(test_case)
+
+    install_component_fixture(test_case,false);
+    install_connectedness_dataset(test_case,true);
+    raw = test_case.TestData.Raw;
+    raw.comparison.cutoff = numel(test_case.TestData.Dataset.Dates);
+    configuration = write_configuration(test_case,raw);
+    [results,directory] = execute_expected_diagnostic(test_case,configuration,'comparison (computation):');
+    contents = load(fullfile(directory,'execution.mat'),'execution');
+    execution = contents.execution;
+    verifyEqual(test_case,execution.Status,"partial");
+    verifyEqual(test_case,execution.ExpectedFamilies,["component","connectedness","comparison"]);
+    verifyEqual(test_case,execution.CompletedFamilies,["component","connectedness"]);
+    verifyEqual(test_case,execution.AnalyzedFamilies,execution.CompletedFamilies);
+    verifyEqual(test_case,[execution.Errors.Identifier],"SystemicRisk:InvalidComparisonDataset");
+    verifyFalse(test_case,isfield(results,'Comparison'));
+    verifyFalse(test_case,isfile(fullfile(directory,'comparison.mat')));
 
 end
 
@@ -372,13 +404,14 @@ function test_multi_family_failure(test_case)
     contents = load(fullfile(directory,'execution.mat'),'execution');
     execution = contents.execution;
     verifyEqual(test_case,execution.Status,"partial");
-    verifyEqual(test_case,execution.ExpectedFamilies,["component","connectedness","spillover"]);
-    verifyEqual(test_case,execution.CompletedFamilies,["component","spillover"]);
+    verifyEqual(test_case,execution.ExpectedFamilies,["component","connectedness","spillover","comparison"]);
+    verifyEqual(test_case,execution.CompletedFamilies,["component","spillover","comparison"]);
     verifyEqual(test_case,execution.AnalyzedFamilies,execution.CompletedFamilies);
-    verifyEqual(test_case,[execution.PlotCounts.Family],["dataset","component","spillover"]);
-    verifyEqual(test_case,fieldnames(results),{'Component';'Spillover'});
+    verifyEqual(test_case,[execution.PlotCounts.Family],["dataset","component","spillover","comparison"]);
+    verifyEqual(test_case,fieldnames(results),{'Component';'Spillover';'Comparison'});
     verifyTrue(test_case,isfile(fullfile(directory,'component.mat')));
     verifyFalse(test_case,isfile(fullfile(directory,'connectedness.mat')));
+    verifyEqual(test_case,unique(results.Comparison.MeasureFamilies,'stable'),["component","spillover"]);
     verifyTrue(test_case,isfile(fullfile(directory,'spillover.mat')));
     verifyEqual(test_case,[execution.Errors.Identifier],"SystemicRisk:InvalidConnectednessDataset");
 
@@ -412,12 +445,12 @@ function test_analysis_failure_recovery(test_case)
     contents = load(fullfile(directory,'execution.mat'),'execution');
     execution = contents.execution;
     verifyEqual(test_case,execution.Status,"partial");
-    verifyEqual(test_case,execution.CompletedFamilies,["component","connectedness"]);
-    verifyEqual(test_case,execution.AnalyzedFamilies,"connectedness");
-    verifyEqual(test_case,fieldnames(results),{'Component';'Connectedness'});
-    verifyEqual(test_case,[execution.PlotCounts.Family],["dataset","component","connectedness"]);
-    verifyEqual(test_case,[execution.PlotCounts.Saved],[1 0 1]);
-    verifyEqual(test_case,[execution.PlotCounts.Failed],[0 1 0]);
+    verifyEqual(test_case,execution.CompletedFamilies,["component","connectedness","comparison"]);
+    verifyEqual(test_case,execution.AnalyzedFamilies,["connectedness","comparison"]);
+    verifyEqual(test_case,fieldnames(results),{'Component';'Connectedness';'Comparison'});
+    verifyEqual(test_case,[execution.PlotCounts.Family],["dataset","component","connectedness","comparison"]);
+    verifyEqual(test_case,[execution.PlotCounts.Saved],[1 0 1 1]);
+    verifyEqual(test_case,[execution.PlotCounts.Failed],[0 1 0 0]);
     verifyEqual(test_case,[execution.Errors.Identifier],"SystemicRisk:AnalysisFailed");
     verifyTrue(test_case,isfile(fullfile(directory,'component.mat')));
     verifyTrue(test_case,isfile(fullfile(directory,'connectedness.mat')));
@@ -455,7 +488,9 @@ function test_analysis_order(test_case)
     execution = contents.execution;
     verifyEqual(test_case,execution.Status,"completed");
     verifyTrue(test_case,execution.DatasetAnalyzed);
-    verifyEqual(test_case,execution.AnalyzedFamilies,["component","connectedness"]);
+    verifyTrue(test_case,isfile(fullfile(directory,'comparison.mat')));
+    verifyNotEmpty(test_case,dir(fullfile(directory,'analysis','comparison_*.fig')));
+    verifyEqual(test_case,execution.AnalyzedFamilies,["component","connectedness","comparison"]);
 
 end
 
@@ -607,11 +642,11 @@ function test_spillover_multi_family_execution(test_case)
     install_component_fixture(test_case,false);
     configuration = install_spillover_dataset(test_case,true);
     [results,directory] = execute(test_case,configuration);
-    assertEqual(test_case,fieldnames(results),{'Component';'Connectedness';'Spillover'});
+    assertEqual(test_case,fieldnames(results),{'Component';'Connectedness';'Spillover';'Comparison'});
     verifyEqual(test_case,results.Component.ExecutionSerial,results.Spillover.ExecutionSerial);
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.Spillover.ExecutionSerial);
     [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
-    verifyEqual(test_case,manifest.ExpectedFamilies,["component","connectedness","spillover"]);
+    verifyEqual(test_case,manifest.ExpectedFamilies,["component","connectedness","spillover","comparison"]);
     verifyEqual(test_case,manifest.CompletedFamilies,manifest.ExpectedFamilies);
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -763,11 +798,11 @@ function test_tail_dependence_multi_family_execution(test_case)
     raw.measures.spillover.var_lags = 1;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
-    assertEqual(test_case,fieldnames(results),{'Connectedness';'Spillover';'TailDependence'});
+    assertEqual(test_case,fieldnames(results),{'Connectedness';'Spillover';'TailDependence';'Comparison'});
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.TailDependence.ExecutionSerial);
     verifyEqual(test_case,results.Spillover.ExecutionSerial,results.TailDependence.ExecutionSerial);
     [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
-    verifyEqual(test_case,manifest.ExpectedFamilies,["connectedness","spillover","tail_dependence"]);
+    verifyEqual(test_case,manifest.ExpectedFamilies,["connectedness","spillover","tail_dependence","comparison"]);
     verifyEqual(test_case,manifest.CompletedFamilies,manifest.ExpectedFamilies);
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -873,6 +908,7 @@ function test_cross_quantilogram_multi_family_execution(test_case)
     verifyEqual(test_case,manifest.ExpectedFamilies,["connectedness","cross_quantilogram"]);
     verifyEqual(test_case,manifest.CompletedFamilies,manifest.ExpectedFamilies);
     verifyTrue(test_case,isequaln(loaded,results));
+    verifyFalse(test_case,isfile(fullfile(directory,'comparison.mat')));
 
 end
 
@@ -976,10 +1012,10 @@ function test_regime_switching_multi_family_execution(test_case)
     raw.measures.connectedness.window_length = 21;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
-    assertEqual(test_case,fieldnames(results),{'Connectedness';'RegimeSwitching'});
+    assertEqual(test_case,fieldnames(results),{'Connectedness';'RegimeSwitching';'Comparison'});
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.RegimeSwitching.ExecutionSerial);
     [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
-    verifyEqual(test_case,manifest.ExpectedFamilies,["connectedness","regime_switching"]);
+    verifyEqual(test_case,manifest.ExpectedFamilies,["connectedness","regime_switching","comparison"]);
     verifyEqual(test_case,manifest.CompletedFamilies,manifest.ExpectedFamilies);
     verifyTrue(test_case,isequaln(loaded,results));
 
@@ -1092,10 +1128,10 @@ function test_bubbles_detection_multi_family_execution(test_case)
     raw.measures.connectedness.window_length = 21;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
-    assertEqual(test_case,fieldnames(results),{'Connectedness';'BubblesDetection'});
+    assertEqual(test_case,fieldnames(results),{'Connectedness';'BubblesDetection';'Comparison'});
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.BubblesDetection.ExecutionSerial);
     [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
-    verifyEqual(test_case,manifest.CompletedFamilies,["connectedness","bubbles_detection"]);
+    verifyEqual(test_case,manifest.CompletedFamilies,["connectedness","bubbles_detection","comparison"]);
     verifyTrue(test_case,isequaln(loaded,results));
 
 end
@@ -1226,13 +1262,13 @@ function test_liquidity_multi_family_execution(test_case)
     install_liquidity_dataset(test_case,false,'baseline');
     raw = test_case.TestData.Raw;
     raw.measures.connectedness.enabled = true;
-    raw.measures.connectedness.window_length = 21;
+    raw.measures.connectedness.window_length = raw.measures.liquidity.long_window_length;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
-    assertEqual(test_case,fieldnames(results),{'Connectedness';'Liquidity'});
+    assertEqual(test_case,fieldnames(results),{'Connectedness';'Liquidity';'Comparison'});
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.Liquidity.ExecutionSerial);
     [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
-    verifyEqual(test_case,manifest.CompletedFamilies,["connectedness","liquidity"]);
+    verifyEqual(test_case,manifest.CompletedFamilies,["connectedness","liquidity","comparison"]);
     verifyTrue(test_case,isequaln(loaded,results));
 
 end
@@ -1338,7 +1374,7 @@ function test_cross_sectional_multi_family_execution(test_case)
     raw.measures.connectedness.window_length = 21;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
-    assertEqual(test_case,fieldnames(results),{'Connectedness';'CrossSectional'});
+    assertEqual(test_case,fieldnames(results),{'Connectedness';'CrossSectional';'Comparison'});
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.CrossSectional.ExecutionSerial);
     expected = test_case.TestData.Dataset.Liabilities;
     verifyTrue(test_case,isequaln(results.CrossSectional.TargetLiabilities,expected));
@@ -1504,7 +1540,7 @@ function test_cross_entropy_multi_family_execution(test_case)
     raw.measures.connectedness.window_length = 21;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
-    assertEqual(test_case,fieldnames(results),{'Connectedness';'CrossEntropy'});
+    assertEqual(test_case,fieldnames(results),{'Connectedness';'CrossEntropy';'Comparison'});
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.CrossEntropy.ExecutionSerial);
     verifyTrue(test_case,isfolder(directory));
     verifyTrue(test_case,isfile(fullfile(directory,'execution.mat')));
@@ -1576,7 +1612,7 @@ function test_default_persisted_execution(test_case)
     raw.measures.connectedness.window_length = 21;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
-    assertEqual(test_case,fieldnames(results),{'Connectedness';'Default'});
+    assertEqual(test_case,fieldnames(results),{'Connectedness';'Default';'Comparison'});
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.Default.ExecutionSerial);
     verifyEqual(test_case,results.Default.ST,repmat(0.25,1,4));
     verifyTrue(test_case,isfolder(directory));
@@ -1978,6 +2014,12 @@ function [execution,dataset,configuration,results,result_directory] = read_test_
         end
     end
 
+    if (ismember("comparison",execution.CompletedFamilies))
+        contents = load(fullfile(result_directory,'comparison.mat'),'result');
+        validate_comparison_result(contents.result,dataset,configuration.Comparison,results);
+        results.Comparison = contents.result;
+    end
+
 end
 
 function install_analysis_fixtures(test_case)
@@ -1986,7 +2028,7 @@ function install_analysis_fixtures(test_case)
     fixture = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture());
     directory = string(fixture.Folder);
     families = get_measure_families();
-    names = ["analyze_dataset" "analyze_" + [families.Identifier] + "_result"];
+    names = ["analyze_dataset" "analyze_" + [families.Identifier] + "_result" "analyze_comparison_result"];
 
     for i = 1:numel(names)
         write_analysis_fixture(directory,names(i),"    plotter(@draw_analysis_fixture);");

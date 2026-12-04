@@ -15,6 +15,7 @@
 % Each saved execution owns a new directory; existing directories are never reused.
 % The configuration is archived and checked; the preprocessed dataset is saved directly.
 % Dataset analysis precedes computation; completed families are analyzed immediately.
+% Comparison runs last if at least two eligible families completed.
 % Recoverable failures are recorded; cancellation stops the execution.
 
 function [results,results_directory] = execute_measures(configuration,dataset,project_root,configuration_path)
@@ -43,10 +44,6 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
     end
 
     families = families(ismember({families.Name},family_names(enabled)));
-
-    if (configuration.Comparison.Enabled)
-        error('SystemicRisk:UnsupportedExecution','Comparison has not yet been migrated to the canonical workflow.');
-    end
 
     validate_analysis_smoothing(configuration,dataset);
 
@@ -138,8 +135,23 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
 
         write_manifest(results_directory,execution);
 
-        for i = 1:numel(families)
-            family = families(i);
+        for i = 1:numel(families)+1
+            comparison = i > numel(families);
+
+            if (comparison)
+                if (nnz(execution.CompletedFamilies ~= "cross_quantilogram") < 2)
+                    break;
+                end
+
+                family = struct('Name','Comparison','Identifier',"comparison", ...
+                    'Run',@run_comparison,'Validate',@validate_comparison_result,'Analyze',@analyze_comparison_result);
+                family_settings = configuration.Comparison;
+                execution.ExpectedFamilies(end+1) = family.Identifier;
+                write_manifest(results_directory,execution);
+            else
+                family = families(i);
+                family_settings = configuration.Measures.(family.Name);
+            end
 
             % Task recovery or idle timeout can invalidate the previous pool.
             if (settings.Mode == "parallel" && (isempty(pool) || ~isvalid(pool) || ~pool.Connected || pool.Busy))
@@ -155,7 +167,11 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
             end
 
             try
-                [family_result,stopped] = family.Run(dataset,configuration,pool);
+                if (comparison)
+                    [family_result,stopped] = family.Run(dataset,configuration,pool,results);
+                else
+                    [family_result,stopped] = family.Run(dataset,configuration,pool);
+                end
 
                 if (~stopped)
                     result = struct();
@@ -175,7 +191,11 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
                         result.(fields{j}) = family_result.(fields{j});
                     end
 
-                    family.Validate(result,dataset,configuration.Measures.(family.Name));
+                    if (comparison)
+                        family.Validate(result,dataset,family_settings,results);
+                    else
+                        family.Validate(result,dataset,family_settings);
+                    end
                 end
             catch exception
                 execution.Errors(end+1) = record_error(family.Identifier,"computation",exception);
@@ -215,7 +235,7 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
             write_manifest(results_directory,execution);
 
             [counts,errors] = execute_analysis(family.Identifier,analysis_directory, ...
-                @(plotter)family.Analyze(result,dataset,configuration.Measures.(family.Name),configuration.PlotSmoothingWindow,plotter));
+                @(plotter)family.Analyze(result,dataset,family_settings,configuration.PlotSmoothingWindow,plotter));
             execution.PlotCounts(end+1) = counts;
             execution.Errors = [execution.Errors errors];
 

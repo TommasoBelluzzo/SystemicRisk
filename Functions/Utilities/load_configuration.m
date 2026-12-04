@@ -163,7 +163,6 @@ function configuration = validate_configuration(raw,ratio_array)
 
     common = {
         'enabled' 'Enabled' @validate_boolean
-        'compare' 'Compare' @validate_boolean
     };
 
     family_names = {
@@ -280,7 +279,6 @@ function configuration = validate_configuration(raw,ratio_array)
     }]);
 
     configuration.Comparison = validate_configuration_section(raw.comparison,'comparison',{
-        'enabled'                 'Enabled'               @validate_boolean
         'cutoff'                  'Cutoff'                @(v,p)validate_number(v,p,1,Inf,true,false,true)
         'granger_weight'          'GrangerWeight'         @(v,p)validate_number(v,p,0.0,Inf,true,false,false)
         'logistic_weight'         'LogisticWeight'        @(v,p)validate_number(v,p,0.0,Inf,true,false,false)
@@ -294,7 +292,7 @@ function configuration = validate_configuration(raw,ratio_array)
         'price_discovery_metric'  'PriceDiscoveryMetric'  @(v,p)validate_enum(v,p,["gonzalo_granger","hasbrouck"])
     });
 
-    validate_configuration_dependencies(configuration,family_names);
+    validate_configuration_dependencies(configuration);
 
 end
 
@@ -314,31 +312,12 @@ function section = validate_configuration_section(raw,path,schema)
 
 end
 
-% Validates configuration dependencies and comparison consistency.
+% Validates configuration dependencies.
 
-function validate_configuration_dependencies(configuration,family_names)
+function validate_configuration_dependencies(configuration)
 
     measures = configuration.Measures;
     comparison = configuration.Comparison;
-    compare = false(size(family_names,1),1);
-
-    for i = 1:size(family_names,1)
-        family = measures.(family_names{i,2});
-        path = ['measures.' family_names{i,1}];
-        compare(i) = family.Compare;
-
-        if (family.Compare && ~family.Enabled)
-            invalid_configuration_value(path,'compare requires enabled to be true');
-        end
-
-        if (family.Compare && ~comparison.Enabled)
-            invalid_configuration_value([path '.compare'],'comparison.enabled must be true');
-        end
-    end
-
-    if (measures.CrossQuantilogram.Compare)
-        invalid_configuration_value('measures.cross_quantilogram.compare','comparison is not supported');
-    end
 
     liquidity = measures.Liquidity;
 
@@ -354,50 +333,6 @@ function validate_configuration_dependencies(configuration,family_names)
 
     if (~any([comparison.GrangerWeight comparison.LogisticWeight comparison.PredictivePowerWeight comparison.PriceDiscoveryWeight] > 0))
         invalid_configuration_value('comparison','at least one score weight must be positive');
-    end
-
-    if (comparison.Enabled && ~any(compare))
-        invalid_configuration_value('comparison.enabled','at least one measure family must participate');
-    end
-
-    % Compare only fields whose semantic equivalence has been established.
-    validate_configuration_equivalence(measures,{
-        'Component' 'WindowLength'
-        'Connectedness' 'WindowLength'
-        'CrossEntropy' 'WindowLength'
-        'Default' 'WindowLength'
-        'Liquidity' 'LongWindowLength'
-        'Spillover' 'WindowLength'
-        'TailDependence' 'WindowLength'
-    },'primary rolling window length');
-
-    validate_configuration_equivalence(measures,{
-        'CrossSectional' 'CapitalAdequacyRatio'
-        'Default' 'CapitalAdequacyRatio'
-    },'capital adequacy ratio');
-
-end
-
-% Validates equivalent settings among participating measure families.
-
-function validate_configuration_equivalence(measures,fields,description)
-
-    reference = [];
-    reference_name = '';
-
-    for i = 1:size(fields,1)
-        family = measures.(fields{i,1});
-
-        if (family.Compare)
-            value = family.(fields{i,2});
-
-            if (isempty(reference))
-                reference = value;
-                reference_name = fields{i,1};
-            elseif (value ~= reference)
-                error('SystemicRisk:InconsistentComparisonConfiguration','%s must match between %s and %s.',description,reference_name,fields{i,1});
-            end
-        end
     end
 
 end
