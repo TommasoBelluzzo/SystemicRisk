@@ -119,5 +119,22 @@
     "adjusted_mcfadden_r2": false,
     "predictive_power_folds": 4,
     "price_discovery_metric": "gonzalo_granger"
+  },
+  "analysis": {
+    "dataset": true,
+    "comparison": true,
+    "measures": [
+      "bubbles_detection",
+      "component",
+      "connectedness",
+      "cross_entropy",
+      "cross_quantilogram",
+      "cross_sectional",
+      "default",
+      "liquidity",
+      "regime_switching",
+      "spillover",
+      "tail_dependence"
+    ]
   }
 }

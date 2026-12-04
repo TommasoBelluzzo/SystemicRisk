@@ -25,8 +25,8 @@ function configuration = load_configuration(project_root,configuration_path)
     configuration_path = resolve_path(configuration_path,project_root);
 
     source = read_utf8_file(configuration_path);
-    [raw,ratio_array] = decode_configuration(source);
-    configuration = validate_configuration(raw,ratio_array);
+    [raw,ratio_array,analysis_array] = decode_configuration(source);
+    configuration = validate_configuration(raw,ratio_array,analysis_array);
 
     configuration.Dataset = resolve_path(configuration.Dataset,project_root);
     configuration.OutputDirectory = resolve_path(configuration.OutputDirectory,project_root);
@@ -35,19 +35,23 @@ end
 
 %% JSON DECODING
 
-function [raw,ratio_array] = decode_configuration(source)
+function [raw,ratio_array,analysis_array] = decode_configuration(source)
 
     % Inspect member names and array/null tokens before jsondecode can
     % normalize them. Guard strict token syntax and a single complete value.
     % JSON decoding and the remaining syntax checks are handled by MATLAB.
     [starts,ends,tokens] = regexp(source,'"(?:[^"\\]|\\.)*"|[{}\[\]:,]|[^ \t\r\n{}\[\]:,"]+|"','start','end','match');
     scopes = {};
+    scope_names = {};
     ratio_array = false;
+    analysis_array = false;
     invalid_array = false;
     contains_null = false;
     number_pattern = '-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?';
     array_pattern = ['^\[\s*' number_pattern '(?:\s*,\s*' number_pattern ')*\s*\]$'];
     string_pattern = '^"(?:[^"\\\x00-\x1F]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*"$';
+    text_token = string_pattern(2:end-1);
+    text_array_pattern = ['^\[\s*(?:' text_token '(?:\s*,\s*' text_token ')*)?\s*\]$'];
     scalar_pattern = ['^(?:true|false|null|' number_pattern ')$'];
 
     if (isempty(tokens))
@@ -86,19 +90,30 @@ function [raw,ratio_array] = decode_configuration(source)
         switch token
             case '{'
                 scopes{end + 1} = {}; %#ok<AGROW>
+                scope_name = '';
+
+                if (i >= 3 && strcmp(tokens{i - 1},':') && startsWith(tokens{i - 2},'"'))
+                    scope_name = jsondecode(tokens{i - 2});
+                end
+
+                scope_names{end + 1} = scope_name; %#ok<AGROW>
             case '}'
                 if (~isempty(scopes))
                     scopes(end) = [];
+                    scope_names(end) = [];
                 end
             case '['
-                % Only the liability-ratio field accepts an array, and it must
-                % be flat and numeric. Preserve even a singleton array.
+                % Only the liability ratio and analysis measure selection
+                % accept arrays. Preserve the distinction from scalar values.
                 if (i >= 3 && strcmp(tokens{i - 1},':') && startsWith(tokens{i - 2},'"'))
                     key = jsondecode(tokens{i - 2});
                     closing = find(strcmp(tokens(i + 1:end),']'),1,'first');
 
                     if (strcmp(key,'long_short_liabilities_ratio') && ~isempty(closing) && ~isempty(regexp(source(starts(i):ends(i + closing)),array_pattern,'once')))
                         ratio_array = true;
+                    elseif (numel(scope_names) == 2 && strcmp(scope_names{end},'analysis') && strcmp(key,'measures') && ...
+                            ~isempty(closing) && ~isempty(regexp(source(starts(i):ends(i + closing)),text_array_pattern,'once')))
+                        analysis_array = true;
                     else
                         invalid_array = true;
                     end
@@ -131,7 +146,7 @@ function [raw,ratio_array] = decode_configuration(source)
     end
 
     if (invalid_array)
-        invalid_configuration_value('configuration','only long_short_liabilities_ratio accepts a flat array of numbers');
+        invalid_configuration_value('configuration','only long_short_liabilities_ratio accepts a flat numeric array and analysis.measures a flat string array');
     end
 
 end
@@ -143,9 +158,9 @@ end
 % [NOTES]
 % Paths are not resolved here; dataset-dependent and environment checks are separate.
 
-function configuration = validate_configuration(raw,ratio_array)
+function configuration = validate_configuration(raw,ratio_array,analysis_array)
 
-    validate_fields(raw,{'dataset','output_directory','execution','plot_smoothing_window','comparison','measures'},'configuration');
+    validate_fields(raw,{'dataset','output_directory','execution','plot_smoothing_window','comparison','measures','analysis'},'configuration');
 
     configuration = struct();
     configuration.Dataset = validate_text(raw.dataset,'dataset');
@@ -292,6 +307,12 @@ function configuration = validate_configuration(raw,ratio_array)
         'price_discovery_metric'  'PriceDiscoveryMetric'  @(v,p)validate_enum(v,p,["gonzalo_granger","hasbrouck"])
     });
 
+    configuration.Analysis = validate_configuration_section(raw.analysis,'analysis',{
+        'dataset'    'Dataset'    @validate_boolean
+        'comparison' 'Comparison' @validate_boolean
+        'measures'   'Measures'   @(v,p)validate_analysis_measures(v,p,analysis_array,string(family_names(:,1)))
+    });
+
     validate_configuration_dependencies(configuration);
 
 end
@@ -308,6 +329,29 @@ function section = validate_configuration_section(raw,path,schema)
         name = schema{i,2};
         validator = schema{i,3};
         section.(name) = validator(raw.(key),[path '.' key]);
+    end
+
+end
+
+% Validates a flat array of known measure family identifiers.
+
+function value = validate_analysis_measures(value,path,analysis_array,allowed)
+
+    if (~analysis_array)
+        invalid_configuration_value(path,'an array of measure family identifiers is required');
+    end
+
+    if (isempty(value))
+        value = strings(1,0);
+        return;
+    end
+
+    value = reshape(string(value),1,[]);
+
+    unknown = find(~ismember(value,allowed),1,'first');
+
+    if (~isempty(unknown))
+        invalid_configuration_value(path,sprintf('unknown measure family identifier "%s"',value(unknown)));
     end
 
 end

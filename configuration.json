@@ -1,26 +1,12 @@
 {
-  "dataset": "Datasets/example_large.mat",
-  "output_directory": "Output",
   "execution": {
+    "dataset": "Datasets/example_large.mat",
+    "output_directory": "Output",
     "mode": "parallel",
     "parallel_profile": "auto",
     "workers": "auto",
     "random_seed": 22,
     "show_progress": true
-  },
-  "plot_smoothing_window": 21,
-  "comparison": {
-    "cutoff": 253,
-    "granger_weight": 1,
-    "logistic_weight": 1,
-    "predictive_power_weight": 1,
-    "price_discovery_weight": 1,
-    "max_lag": 21,
-    "lag_selection": "aic",
-    "granger_significance": 0.01,
-    "adjusted_mcfadden_r2": false,
-    "predictive_power_folds": 4,
-    "price_discovery_metric": "gonzalo_granger"
   },
   "measures": {
     "bubbles_detection": {
@@ -119,5 +105,36 @@
       "frm_quantile": 0.05,
       "frm_max_steps": 100
     }
+  },
+  "comparison": {
+    "cutoff": 253,
+    "granger_weight": 1,
+    "logistic_weight": 1,
+    "predictive_power_weight": 1,
+    "price_discovery_weight": 1,
+    "max_lag": 21,
+    "lag_selection": "aic",
+    "granger_significance": 0.01,
+    "adjusted_mcfadden_r2": false,
+    "predictive_power_folds": 4,
+    "price_discovery_metric": "gonzalo_granger"
+  },
+  "analysis": {
+    "smoothing_window": 21,
+    "dataset": true,
+    "measures": [
+      "bubbles_detection",
+      "component",
+      "connectedness",
+      "cross_entropy",
+      "cross_quantilogram",
+      "cross_sectional",
+      "default",
+      "liquidity",
+      "regime_switching",
+      "spillover",
+      "tail_dependence"
+    ],
+    "comparison": true
   }
 }

@@ -39,13 +39,14 @@ Dataset-dependent constraints and data requirements apply only to enabled measur
 | `plot_smoothing_window` | `integer` | The positive odd smoothing window for plotted series. |
 | `comparison`       | `object` | The comparative analysis settings.          |
 | `measures`         | `object` | The settings for each measure family.       |
+| `analysis`         | `object` | The selection of dataset, measure and Comparison plots. |
 
 * The `dataset` field must identify an existing MAT file complying with [Dataset.md](Dataset.md).
 * The `output_directory` must identify a writable directory; it is created if it does not exist.
 * A new result directory is created under `output_directory` for each execution that passes initial validation; existing directories are never overwritten.
 * Result directories use the format `yyyyMMdd_HHmmss_SSS_<guid>`, where the timestamp corresponds to the local execution start time and the GUID is a lowercase 32-character hexadecimal identifier.
 * Completed result directories contain the preprocessed dataset (`dataset.mat`), the original configuration (`configuration.json`), the execution manifest (`execution.mat`) and one MAT file per completed measure family.
-* The manifest records execution status and local-time-zone timestamps. Comparison remains unavailable until migrated to this workflow.
+* The manifest records execution status and local-time-zone timestamps. Comparison is computed automatically when eligible.
 
 ## 3. Execution
 
@@ -61,11 +62,18 @@ The fields `parallel_profile` and `workers` apply only in parallel mode.
 
 ## 4. Analysis
 
-* The `plot_smoothing_window` value must be a positive odd integer and must not exceed the dataset observation count; a value of `1` disables smoothing.
-* The dataset is analyzed before computation. Every successfully computed, validated and persisted measure family is analyzed immediately.
+| Name | Type | Description |
+| ---- | ---- | ----------- |
+| `dataset` | `boolean` | Analyze the dataset before computation. |
+| `comparison` | `boolean` | Analyze Comparison if it was successfully computed. |
+| `measures` | `array` | Zero or more case-sensitive identifiers from `measures`. Unknown identifiers are rejected. |
+
+* The required `analysis` object is independent of computation. Disabled measure families are not analyzed even if listed; repeated identifiers do not repeat analysis. An empty array selects no measure analysis. Comparison computation and its participation rules are unchanged.
+* The `plot_smoothing_window` value must be a positive odd integer and, when analysis is potentially requested, must not exceed the dataset observation count; a value of `1` disables smoothing.
+* Enabled measure families are processed alphabetically by identifier. Each selected family is analyzed immediately after successful computation, validation and persistence. Comparison remains the last computational stage.
 * Figures are maximized, saved as native MATLAB FIG files in the execution directory's `analysis` subdirectory and closed. Analysis succeeds if at least one figure is saved; individual plotting and saving failures are counted.
 * Computation or analysis failures do not prevent subsequent enabled families from being attempted. Explicit cancellation stops execution; fatal infrastructure failures are propagated.
-* The manifest records `ExpectedFamilies`, `CompletedFamilies`, `AnalyzedFamilies`, `DatasetAnalyzed`, per-analysis `PlotCounts` and recoverable/fatal `Errors`. Status is `running`, `completed`, `partial`, `failed` or `cancelled`. Partial executions have at least one completed family and an unsuccessful computation or analysis. An execution with no completed families is failed unless cancelled.
+* The schema-version-3 manifest records `ExpectedFamilies`, `CompletedFamilies`, `ExpectedAnalysisFamilies`, `AnalyzedFamilies`, `DatasetAnalysisRequested`, `DatasetAnalyzed`, `ComparisonAnalysisRequested`, per-attempt `PlotCounts` and recoverable/fatal `Errors`. Expected analysis includes selected enabled families and, once eligible, Comparison if requested. Skipped analysis has no plot-count entry and does not affect status. Status is `running`, `completed`, `partial`, `failed` or `cancelled`. Partial executions have at least one completed family and an unsuccessful computation or requested analysis. An execution with no completed families is failed unless cancelled.
 * Open saved FIG files with MATLAB. Interactive sequence figures require the SystemicRisk source directories on the MATLAB search path and the original compatible plotting functions. A FIG file does not embed the source code of its callbacks.
 
 ## 5. Measures
@@ -228,8 +236,8 @@ At least one of `two_states`, `three_states` or `four_states` must be `true` whe
 | `predictive_power_folds`  | `integer` | Value in range `[2, 10]`.                | The number of `Predictive Power Score` cross-validation folds.     |
 | `price_discovery_metric`  | `string`  | Either `gonzalo_granger` or `hasbrouck`. | The price discovery metric.                                        |
 
-* Comparison runs automatically after all enabled families have been attempted and analyzed, provided at least two eligible families completed successfully. Cross Quantilogram is excluded. Cancellation prevents further execution.
-* Comparison consumes finalized, unsmoothed indicators. Its standardized time series, similarity matrices and applicable scores are saved in `comparison.mat`; plots are saved in `analysis`.
+* Comparison runs automatically after all enabled families have been attempted and any requested family analyses performed, provided at least two eligible families completed successfully. Cross Quantilogram is excluded. Cancellation prevents further execution.
+* Comparison consumes finalized, unsmoothed indicators. Its standardized time series, similarity matrices and applicable scores are saved in `comparison.mat`; plots are saved in `analysis` if requested.
 * Comparison is included in the manifest once eligible. A computation or analysis failure is recoverable and makes the execution partial.
 * Retained indicators must be finite. Constant indicators standardize to zero; undefined pairwise diagnostics have no wins. Crisis-based scoring requires both crisis and non-crisis observations in the retained sample.
 * At least one score weight must be positive; a value of `0` disables the corresponding scoring method.

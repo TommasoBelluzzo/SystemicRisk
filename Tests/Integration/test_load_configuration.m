@@ -37,6 +37,54 @@ function test_valid_configuration(test_case)
     verifyFalse(test_case,isfield(configuration.Measures.Component,'Compare'));
     verifyEqual(test_case,numel(fieldnames(configuration.Measures)),11);
     verifyEqual(test_case,configuration.Measures.Default.MinimumUniqueness,0.005);
+    verifyTrue(test_case,configuration.Analysis.Dataset);
+    verifyTrue(test_case,configuration.Analysis.Comparison);
+    verifyEqual(test_case,configuration.Analysis.Measures,["bubbles_detection","component","connectedness","cross_entropy", ...
+        "cross_quantilogram","cross_sectional","default","liquidity","regime_switching","spillover","tail_dependence"]);
+
+end
+
+function test_analysis_selection(test_case)
+
+    raw = jsondecode(test_case.TestData.Source);
+    raw.analysis.dataset = false;
+    raw.analysis.comparison = false;
+    raw.analysis.measures = [];
+    configuration = load_source(test_case,jsonencode(raw));
+    verifyFalse(test_case,configuration.Analysis.Dataset);
+    verifyFalse(test_case,configuration.Analysis.Comparison);
+    verifyEqual(test_case,configuration.Analysis.Measures,strings(1,0));
+
+    raw.analysis.measures = {'component'};
+    configuration = load_source(test_case,jsonencode(raw));
+    verifyEqual(test_case,configuration.Analysis.Measures,"component");
+
+    raw.analysis.measures = {'spillover','component','spillover'};
+    configuration = load_source(test_case,jsonencode(raw));
+    verifyEqual(test_case,configuration.Analysis.Measures,["spillover","component","spillover"]);
+
+end
+
+function test_invalid_analysis_selection(test_case)
+
+    raw = jsondecode(test_case.TestData.Source);
+    invalid = {'component',{'unknown'},{'Component'},{'comparison'},{'dataset'},{''},[1 2],{true},{{'component'}}};
+
+    for i = 1:numel(invalid)
+        raw.analysis.measures = invalid{i};
+        verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InvalidConfigurationValue');
+    end
+
+    raw = jsondecode(test_case.TestData.Source);
+    raw.analysis.dataset = 1;
+    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InvalidValue');
+    raw.analysis.dataset = true;
+    raw.analysis.comparison = 'false';
+    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InvalidValue');
+    raw.analysis = rmfield(raw.analysis,'comparison');
+    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:MissingField');
+    raw = rmfield(raw,'analysis');
+    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:MissingField');
 
 end
 
@@ -341,7 +389,7 @@ function test_obsolete_fields(test_case)
     end
 
     raw = jsondecode(test_case.TestData.Source);
-    raw.analysis = struct('dataset',true,'result_directory','latest','smoothing_window',21);
+    raw.analysis.result_directory = 'latest';
     verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:UnknownField');
     raw = jsondecode(test_case.TestData.Source);
     raw = rmfield(raw,'plot_smoothing_window');

@@ -80,6 +80,85 @@ function test_single_family_skips_comparison(test_case)
 
 end
 
+function test_no_analysis(test_case)
+
+    install_component_fixture(test_case,false);
+    install_connectedness_dataset(test_case,true);
+    raw = test_case.TestData.Raw;
+    raw.analysis.dataset = false;
+    raw.analysis.comparison = false;
+    raw.analysis.measures = [];
+    raw.plot_smoothing_window = 253;
+    configuration = write_configuration(test_case,raw);
+    [results,directory] = execute_with_plots(test_case,configuration);
+    contents = load(fullfile(directory,'execution.mat'),'execution');
+    execution = contents.execution;
+    verifyEqual(test_case,execution.Status,"completed");
+    verifyEqual(test_case,execution.CompletedFamilies,["component","connectedness","comparison"]);
+    verifyEqual(test_case,execution.ExpectedAnalysisFamilies,strings(1,0));
+    verifyEmpty(test_case,execution.AnalyzedFamilies);
+    verifyFalse(test_case,execution.DatasetAnalysisRequested);
+    verifyFalse(test_case,execution.DatasetAnalyzed);
+    verifyFalse(test_case,execution.ComparisonAnalysisRequested);
+    verifyEmpty(test_case,execution.PlotCounts);
+    verifyEmpty(test_case,execution.Errors);
+    verifyTrue(test_case,isfield(results,'Comparison'));
+    verifyTrue(test_case,isfile(fullfile(directory,'comparison.mat')));
+    verifyEmpty(test_case,dir(fullfile(directory,'analysis','*.fig')));
+
+end
+
+function test_selected_analysis(test_case)
+
+    install_component_fixture(test_case,false);
+    install_connectedness_dataset(test_case,true);
+    raw = test_case.TestData.Raw;
+    raw.analysis.dataset = false;
+    raw.analysis.comparison = true;
+    raw.analysis.measures = {'connectedness','liquidity','connectedness'};
+    configuration = write_configuration(test_case,raw);
+    [results,directory] = execute_with_plots(test_case,configuration);
+    contents = load(fullfile(directory,'execution.mat'),'execution');
+    execution = contents.execution;
+    verifyEqual(test_case,execution.Status,"completed");
+    verifyEqual(test_case,execution.CompletedFamilies,["component","connectedness","comparison"]);
+    verifyEqual(test_case,execution.ExpectedAnalysisFamilies,["connectedness","comparison"]);
+    verifyEqual(test_case,execution.AnalyzedFamilies,execution.ExpectedAnalysisFamilies);
+    verifyEqual(test_case,[execution.PlotCounts.Family],execution.ExpectedAnalysisFamilies);
+    verifyFalse(test_case,execution.DatasetAnalyzed);
+    verifyTrue(test_case,execution.ComparisonAnalysisRequested);
+    verifyEmpty(test_case,execution.Errors);
+    verifyEqual(test_case,unique(results.Comparison.MeasureFamilies,'stable'),["component","connectedness"]);
+    verifyEmpty(test_case,dir(fullfile(directory,'analysis','component_*.fig')));
+    verifyNotEmpty(test_case,dir(fullfile(directory,'analysis','connectedness_*.fig')));
+    verifyNotEmpty(test_case,dir(fullfile(directory,'analysis','comparison_*.fig')));
+
+end
+
+function test_dataset_only_analysis(test_case)
+
+    install_component_fixture(test_case,false);
+    raw = test_case.TestData.Raw;
+    raw.analysis.dataset = true;
+    raw.analysis.comparison = true;
+    raw.analysis.measures = [];
+    configuration = write_configuration(test_case,raw);
+    [results,directory] = execute_with_plots(test_case,configuration);
+    contents = load(fullfile(directory,'execution.mat'),'execution');
+    execution = contents.execution;
+    verifyEqual(test_case,execution.Status,"completed");
+    verifyEqual(test_case,execution.CompletedFamilies,"component");
+    verifyTrue(test_case,execution.DatasetAnalysisRequested);
+    verifyTrue(test_case,execution.DatasetAnalyzed);
+    verifyTrue(test_case,execution.ComparisonAnalysisRequested);
+    verifyEmpty(test_case,execution.ExpectedAnalysisFamilies);
+    verifyEmpty(test_case,execution.AnalyzedFamilies);
+    verifyEqual(test_case,[execution.PlotCounts.Family],"dataset");
+    verifyFalse(test_case,isfield(results,'Comparison'));
+    verifyEmpty(test_case,execution.Errors);
+
+end
+
 function test_analysis_smoothing_window(test_case)
 
     raw = test_case.TestData.Raw;
@@ -208,7 +287,10 @@ function test_completed_execution_round_trip(test_case)
     [manifest,dataset,archived,loaded,selected] = read_test_execution(test_case.TestData.Root,directory);
     verifyEqual(test_case,selected,directory);
     verifyEqual(test_case,manifest.Status,"completed");
-    verifyEqual(test_case,manifest.SchemaVersion,2);
+    verifyEqual(test_case,manifest.SchemaVersion,3);
+    verifyTrue(test_case,manifest.DatasetAnalysisRequested);
+    verifyTrue(test_case,manifest.ComparisonAnalysisRequested);
+    verifyEqual(test_case,manifest.ExpectedAnalysisFamilies,"component");
     verifyTrue(test_case,manifest.DatasetAnalyzed);
     verifyEqual(test_case,manifest.AnalyzedFamilies,"component");
     verifyEqual(test_case,[manifest.PlotCounts.Saved],[1 1]);
@@ -446,6 +528,7 @@ function test_analysis_failure_recovery(test_case)
     execution = contents.execution;
     verifyEqual(test_case,execution.Status,"partial");
     verifyEqual(test_case,execution.CompletedFamilies,["component","connectedness","comparison"]);
+    verifyEqual(test_case,execution.ExpectedAnalysisFamilies,["component","connectedness","comparison"]);
     verifyEqual(test_case,execution.AnalyzedFamilies,["connectedness","comparison"]);
     verifyEqual(test_case,fieldnames(results),{'Component';'Connectedness';'Comparison'});
     verifyEqual(test_case,[execution.PlotCounts.Family],["dataset","component","connectedness","comparison"]);
@@ -476,7 +559,10 @@ end
 function test_analysis_order(test_case)
 
     install_component_fixture(test_case,false);
-    configuration = install_connectedness_dataset(test_case,true);
+    install_connectedness_dataset(test_case,true);
+    raw = test_case.TestData.Raw;
+    raw.analysis.measures = {'connectedness','component'};
+    configuration = write_configuration(test_case,raw);
     install_analysis_override(test_case,"analyze_component_result", ...
         ["    root = fileparts(fileparts(mfilename('fullpath')));"; ...
          "    assert(numel(dir(fullfile(root,'Output','*','analysis','dataset_*.fig'))) == 1);"; ...
@@ -1128,10 +1214,10 @@ function test_bubbles_detection_multi_family_execution(test_case)
     raw.measures.connectedness.window_length = 21;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
-    assertEqual(test_case,fieldnames(results),{'Connectedness';'BubblesDetection';'Comparison'});
+    assertEqual(test_case,fieldnames(results),{'BubblesDetection';'Connectedness';'Comparison'});
     verifyEqual(test_case,results.Connectedness.ExecutionSerial,results.BubblesDetection.ExecutionSerial);
     [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);
-    verifyEqual(test_case,manifest.CompletedFamilies,["connectedness","bubbles_detection","comparison"]);
+    verifyEqual(test_case,manifest.CompletedFamilies,["bubbles_detection","connectedness","comparison"]);
     verifyTrue(test_case,isequaln(loaded,results));
 
 end
@@ -2002,6 +2088,8 @@ function [execution,dataset,configuration,results,result_directory] = read_test_
     dataset = load_dataset(fullfile(result_directory,'dataset.mat'),true);
     configuration = load_configuration(project_root,fullfile(result_directory,'configuration.json'));
     families = get_measure_families();
+    [~,order] = sort([families.Identifier]);
+    families = families(order);
     results = struct();
 
     for i = 1:numel(families)

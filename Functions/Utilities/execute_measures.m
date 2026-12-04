@@ -14,7 +14,7 @@
 % Migrated families execute sequentially with a shared execution identity and pool.
 % Each saved execution owns a new directory; existing directories are never reused.
 % The configuration is archived and checked; the preprocessed dataset is saved directly.
-% Dataset analysis precedes computation; completed families are analyzed immediately.
+% Requested dataset analysis precedes computation; selected completed families are analyzed immediately.
 % Comparison runs last if at least two eligible families completed.
 % Recoverable failures are recorded; cancellation stops the execution.
 
@@ -45,18 +45,30 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
 
     families = families(ismember({families.Name},family_names(enabled)));
 
-    validate_analysis_smoothing(configuration,dataset);
+    [~,order] = sort([families.Identifier]);
+    families = families(order);
+    analysis = configuration.Analysis;
+    identifiers = [families.Identifier];
+    expected_analysis_families = identifiers(ismember(identifiers,analysis.Measures));
+
+    if (analysis.Dataset || ~isempty(expected_analysis_families) || ...
+            (analysis.Comparison && nnz([families.Identifier] ~= "cross_quantilogram") >= 2))
+        validate_analysis_smoothing(configuration,dataset);
+    end
 
     settings = configuration.Execution;
     execution = struct();
-    execution.SchemaVersion = 2;
+    execution.SchemaVersion = 3;
     execution.ExecutionSerial = create_execution_serial();
     execution.ExecutionDate = datetime('now','TimeZone','local');
     execution.ExecutionEndDate = NaT('TimeZone',execution.ExecutionDate.TimeZone);
     execution.Status = "running";
     execution.ExpectedFamilies = [families.Identifier];
     execution.CompletedFamilies = strings(1,0);
+    execution.ExpectedAnalysisFamilies = expected_analysis_families;
     execution.AnalyzedFamilies = strings(1,0);
+    execution.DatasetAnalysisRequested = analysis.Dataset;
+    execution.ComparisonAnalysisRequested = analysis.Comparison;
     execution.DatasetAnalyzed = false;
     execution.PlotCounts = struct('Family',{},'Saved',{},'Failed',{});
     execution.Errors = struct('Family',{},'Stage',{},'Identifier',{},'Message',{},'Stack',{});
@@ -116,12 +128,14 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
     RandStream.setGlobalStream(RandStream('mt19937ar','Seed',settings.RandomSeed));
 
     try
-        [counts,errors] = execute_analysis("dataset",analysis_directory, ...
-            @(plotter)analyze_dataset(dataset,configuration.PlotSmoothingWindow,plotter));
-        execution.PlotCounts(end+1) = counts;
-        execution.Errors = [execution.Errors errors];
-        execution.DatasetAnalyzed = counts.Saved > 0;
-        write_manifest(results_directory,execution);
+        if (analysis.Dataset)
+            [counts,errors] = execute_analysis("dataset",analysis_directory, ...
+                @(plotter)analyze_dataset(dataset,configuration.PlotSmoothingWindow,plotter));
+            execution.PlotCounts(end+1) = counts;
+            execution.Errors = [execution.Errors errors];
+            execution.DatasetAnalyzed = counts.Saved > 0;
+            write_manifest(results_directory,execution);
+        end
 
         pool = [];
 
@@ -147,6 +161,11 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
                     'Run',@run_comparison,'Validate',@validate_comparison_result,'Analyze',@analyze_comparison_result);
                 family_settings = configuration.Comparison;
                 execution.ExpectedFamilies(end+1) = family.Identifier;
+
+                if (analysis.Comparison)
+                    execution.ExpectedAnalysisFamilies(end+1) = family.Identifier;
+                end
+
                 write_manifest(results_directory,execution);
             else
                 family = families(i);
@@ -234,22 +253,25 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
 
             write_manifest(results_directory,execution);
 
-            [counts,errors] = execute_analysis(family.Identifier,analysis_directory, ...
-                @(plotter)family.Analyze(result,dataset,family_settings,configuration.PlotSmoothingWindow,plotter));
-            execution.PlotCounts(end+1) = counts;
-            execution.Errors = [execution.Errors errors];
+            if (ismember(family.Identifier,execution.ExpectedAnalysisFamilies))
+                [counts,errors] = execute_analysis(family.Identifier,analysis_directory, ...
+                    @(plotter)family.Analyze(result,dataset,family_settings,configuration.PlotSmoothingWindow,plotter));
+                execution.PlotCounts(end+1) = counts;
+                execution.Errors = [execution.Errors errors];
 
-            if (counts.Saved > 0)
-                execution.AnalyzedFamilies(end+1) = family.Identifier;
+                if (counts.Saved > 0)
+                    execution.AnalyzedFamilies(end+1) = family.Identifier;
+                end
+
+                write_manifest(results_directory,execution);
             end
-
-            write_manifest(results_directory,execution);
         end
 
         if (isempty(execution.CompletedFamilies))
             execution.Status = "failed";
-        elseif (~execution.DatasetAnalyzed || ~isequal(execution.ExpectedFamilies,execution.CompletedFamilies) || ...
-                ~isequal(execution.CompletedFamilies,execution.AnalyzedFamilies))
+        elseif ((execution.DatasetAnalysisRequested && ~execution.DatasetAnalyzed) || ...
+                ~isequal(execution.ExpectedFamilies,execution.CompletedFamilies) || ...
+                ~isequal(execution.ExpectedAnalysisFamilies,execution.AnalyzedFamilies))
             execution.Status = "partial";
         else
             execution.Status = "completed";
