@@ -82,7 +82,7 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
     configuration_path = resolve_path(configuration_path,project_root);
 
     results = struct();
-    results_directory = create_result_directory(configuration.OutputDirectory,execution);
+    results_directory = create_result_directory(configuration.Execution.OutputDirectory,execution);
 
     try
         copy_input(configuration_path,fullfile(results_directory,'configuration.json'));
@@ -130,7 +130,7 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
     try
         if (analysis.Dataset)
             [counts,errors] = execute_analysis("dataset",analysis_directory, ...
-                @(plotter)analyze_dataset(dataset,configuration.PlotSmoothingWindow,plotter));
+                @(plotter)analyze_dataset(dataset,configuration.Analysis.SmoothingWindow,plotter));
             execution.PlotCounts(end+1) = counts;
             execution.Errors = [execution.Errors errors];
             execution.DatasetAnalyzed = counts.Saved > 0;
@@ -255,7 +255,7 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
 
             if (ismember(family.Identifier,execution.ExpectedAnalysisFamilies))
                 [counts,errors] = execute_analysis(family.Identifier,analysis_directory, ...
-                    @(plotter)family.Analyze(result,dataset,family_settings,configuration.PlotSmoothingWindow,plotter));
+                    @(plotter)family.Analyze(result,dataset,family_settings,configuration.Analysis.SmoothingWindow,plotter));
                 execution.PlotCounts(end+1) = counts;
                 execution.Errors = [execution.Errors errors];
 

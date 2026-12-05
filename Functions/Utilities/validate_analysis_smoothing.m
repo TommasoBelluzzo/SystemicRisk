@@ -6,7 +6,7 @@
 
 function validate_analysis_smoothing(configuration,dataset)
 
-    if (configuration.PlotSmoothingWindow > size(dataset.Returns,1))
+    if (configuration.Analysis.SmoothingWindow > size(dataset.Returns,1))
         error('SystemicRisk:InvalidSmoothingWindow','The smoothing window must not exceed the number of observations.');
     end
 

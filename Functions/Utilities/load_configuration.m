@@ -28,8 +28,8 @@ function configuration = load_configuration(project_root,configuration_path)
     [raw,ratio_array,analysis_array] = decode_configuration(source);
     configuration = validate_configuration(raw,ratio_array,analysis_array);
 
-    configuration.Dataset = resolve_path(configuration.Dataset,project_root);
-    configuration.OutputDirectory = resolve_path(configuration.OutputDirectory,project_root);
+    configuration.Execution.Dataset = resolve_path(configuration.Execution.Dataset,project_root);
+    configuration.Execution.OutputDirectory = resolve_path(configuration.Execution.OutputDirectory,project_root);
 
 end
 
@@ -160,21 +160,19 @@ end
 
 function configuration = validate_configuration(raw,ratio_array,analysis_array)
 
-    validate_fields(raw,{'dataset','output_directory','execution','plot_smoothing_window','comparison','measures','analysis'},'configuration');
+    validate_fields(raw,{'execution','measures','comparison','analysis'},'configuration');
 
     configuration = struct();
-    configuration.Dataset = validate_text(raw.dataset,'dataset');
-    configuration.OutputDirectory = validate_text(raw.output_directory,'output_directory');
 
     configuration.Execution = validate_configuration_section(raw.execution,'execution',{
+        'dataset'          'Dataset'         @validate_text
+        'output_directory' 'OutputDirectory' @validate_text
         'mode'             'Mode'            @(v,p)validate_enum(v,p,["parallel","serial"])
         'parallel_profile' 'ParallelProfile' @validate_text
         'workers'          'Workers'         @(v,p)validate_configuration_integer_or_auto(v,p,1)
         'random_seed'      'RandomSeed'      @(v,p)validate_number(v,p,0,4294967295,true,true,true)
         'show_progress'    'ShowProgress'    @validate_boolean
     });
-
-    configuration.PlotSmoothingWindow = validate_configuration_smoothing_window(raw.plot_smoothing_window,'plot_smoothing_window');
 
     common = {
         'enabled' 'Enabled' @validate_boolean
@@ -308,9 +306,10 @@ function configuration = validate_configuration(raw,ratio_array,analysis_array)
     });
 
     configuration.Analysis = validate_configuration_section(raw.analysis,'analysis',{
-        'dataset'    'Dataset'    @validate_boolean
-        'comparison' 'Comparison' @validate_boolean
-        'measures'   'Measures'   @(v,p)validate_analysis_measures(v,p,analysis_array,string(family_names(:,1)))
+        'smoothing_window' 'SmoothingWindow' @validate_configuration_smoothing_window
+        'dataset'          'Dataset'         @validate_boolean
+        'measures'         'Measures'        @(v,p)validate_analysis_measures(v,p,analysis_array,string(family_names(:,1)))
+        'comparison'       'Comparison'      @validate_boolean
     });
 
     validate_configuration_dependencies(configuration);

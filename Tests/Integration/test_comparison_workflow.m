@@ -45,7 +45,7 @@ function test_all_methods_and_unsmoothed_inputs(test_case)
     verifyEqual(test_case,result.PDData{1,5},struct('M1',m1,'M2',m2,'Lag',lag));
     verifyEqual(test_case,result.OverallScores,round((result.GCScores + result.LMScores + result.PPSScores + result.PDScores) ./ 4,2));
 
-    configuration.PlotSmoothingWindow = 1;
+    configuration.Analysis.SmoothingWindow = 1;
     [alternative,stopped] = run_comparison(dataset,configuration,[],results);
     verifyFalse(test_case,stopped);
     verifyTrue(test_case,isequaln(result,alternative));
@@ -96,7 +96,7 @@ function test_plot_persistence(test_case)
     original_visibility = get(groot(),'DefaultFigureVisible');
     cleanup = onCleanup(@()set(groot(),'DefaultFigureVisible',original_visibility));
     set(groot(),'DefaultFigureVisible','off');
-    analyze_comparison_result(result,dataset,configuration.Comparison,configuration.PlotSmoothingWindow,@save_plot);
+    analyze_comparison_result(result,dataset,configuration.Comparison,configuration.Analysis.SmoothingWindow,@save_plot);
     verifyEqual(test_case,plot_index,8);
     entries = dir(fullfile(directory,'*.fig'));
     expected = {'comparison_measures.fig','comparison_distance_correlation.fig', ...

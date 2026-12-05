@@ -25,9 +25,10 @@ end
 function test_valid_configuration(test_case)
 
     configuration = load_source(test_case,test_case.TestData.Source);
-    verifyEqual(test_case,configuration.Dataset,fullfile(test_case.TestData.Root,"Datasets","PreparedDataset.mat"));
-    verifyEqual(test_case,configuration.OutputDirectory,fullfile(test_case.TestData.Root,"Output"));
-    verifyEqual(test_case,configuration.PlotSmoothingWindow,21);
+    verifyEqual(test_case,configuration.Execution.Dataset,fullfile(test_case.TestData.Root,"Datasets","PreparedDataset.mat"));
+    verifyEqual(test_case,configuration.Execution.OutputDirectory,fullfile(test_case.TestData.Root,"Output"));
+    verifyEqual(test_case,configuration.Analysis.SmoothingWindow,21);
+    verifyEqual(test_case,fieldnames(configuration),{'Execution';'Measures';'Comparison';'Analysis'});
     verifyFalse(test_case,isfield(configuration,'Output'));
     verifyEqual(test_case,configuration.Execution.Mode,"parallel");
     verifyEqual(test_case,configuration.Execution.Workers,"auto");
@@ -92,7 +93,7 @@ function test_absolute_paths(test_case)
 
     source = replace_once(test_case.TestData.Source,'"Datasets/PreparedDataset.mat"',jsonencode(fullfile(test_case.TestData.Root,"Example.mat")));
     configuration = load_source(test_case,source);
-    verifyEqual(test_case,configuration.Dataset,fullfile(test_case.TestData.Root,"Example.mat"));
+    verifyEqual(test_case,configuration.Execution.Dataset,fullfile(test_case.TestData.Root,"Example.mat"));
 
 end
 
@@ -206,18 +207,18 @@ function test_smoothing_window(test_case)
     raw = jsondecode(test_case.TestData.Source);
 
     for value = [1 3 21]
-        raw.plot_smoothing_window = value;
+        raw.analysis.smoothing_window = value;
         configuration = load_source(test_case,jsonencode(raw));
-        verifyEqual(test_case,configuration.PlotSmoothingWindow,value);
+        verifyEqual(test_case,configuration.Analysis.SmoothingWindow,value);
     end
 
     for value = [0 -1 3.5]
-        raw.plot_smoothing_window = value;
+        raw.analysis.smoothing_window = value;
         verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InvalidValue');
     end
 
     for value = [2 20]
-        raw.plot_smoothing_window = value;
+        raw.analysis.smoothing_window = value;
         verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InvalidConfigurationValue');
     end
 
@@ -362,25 +363,35 @@ function test_json_string_content(test_case)
 
     value = 'example {"random_seed": [null]}';
     raw = jsondecode(test_case.TestData.Source);
-    raw.output_directory = value;
+    raw.execution.output_directory = value;
     configuration = load_source(test_case,jsonencode(raw));
-    verifyEqual(test_case,configuration.OutputDirectory,fullfile(test_case.TestData.Root,string(value)));
+    verifyEqual(test_case,configuration.Execution.OutputDirectory,fullfile(test_case.TestData.Root,string(value)));
+
+end
+
+function test_dataset_required(test_case)
+
+    raw = jsondecode(test_case.TestData.Source);
+    raw.execution = rmfield(raw.execution,'dataset');
+    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:MissingField');
+    raw.execution.dataset = '';
+    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InvalidValue');
 
 end
 
 function test_output_directory_required(test_case)
 
     raw = jsondecode(test_case.TestData.Source);
-    raw = rmfield(raw,'output_directory');
+    raw.execution = rmfield(raw.execution,'output_directory');
     verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:MissingField');
-    raw.output_directory = '';
+    raw.execution.output_directory = '';
     verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:InvalidValue');
 
 end
 
 function test_obsolete_fields(test_case)
 
-    obsolete = {'output','save','result_prefix','save_mat','save_excel','template_directory','template_prefix','overwrite','result_directory'};
+    obsolete = {'dataset','output_directory','plot_smoothing_window','output','save','result_prefix','save_mat','save_excel','template_directory','template_prefix','overwrite','result_directory'};
 
     for i = 1:numel(obsolete)
         raw = jsondecode(test_case.TestData.Source);
@@ -392,26 +403,26 @@ function test_obsolete_fields(test_case)
     raw.analysis.result_directory = 'latest';
     verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:UnknownField');
     raw = jsondecode(test_case.TestData.Source);
-    raw = rmfield(raw,'plot_smoothing_window');
+    raw.analysis = rmfield(raw.analysis,'smoothing_window');
     verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:MissingField');
 
     raw = jsondecode(test_case.TestData.Source);
-    raw.output = struct('output_directory',raw.output_directory,'save',true);
-    raw = rmfield(raw,'output_directory');
-    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:MissingField');
+    raw.output = struct('output_directory',raw.execution.output_directory,'save',true);
+    raw.execution = rmfield(raw.execution,'output_directory');
+    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),'SystemicRisk:UnknownField');
 
 end
 
 function test_directory_paths(test_case)
 
     raw = jsondecode(test_case.TestData.Source);
-    raw.output_directory = 'Output/Results';
+    raw.execution.output_directory = 'Output/Results';
     configuration = load_source(test_case,jsonencode(raw));
-    verifyEqual(test_case,configuration.OutputDirectory,fullfile(test_case.TestData.Root,"Output","Results"));
+    verifyEqual(test_case,configuration.Execution.OutputDirectory,fullfile(test_case.TestData.Root,"Output","Results"));
 
-    raw.output_directory = fullfile(test_case.TestData.Root,"output");
+    raw.execution.output_directory = fullfile(test_case.TestData.Root,"output");
     configuration = load_source(test_case,jsonencode(raw));
-    verifyEqual(test_case,configuration.OutputDirectory,string(raw.output_directory));
+    verifyEqual(test_case,configuration.Execution.OutputDirectory,string(raw.execution.output_directory));
 
 end
 

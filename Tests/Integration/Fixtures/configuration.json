@@ -1,14 +1,13 @@
 {
-  "dataset": "Datasets/PreparedDataset.mat",
-  "output_directory": "Output",
   "execution": {
+    "dataset": "Datasets/PreparedDataset.mat",
+    "output_directory": "Output",
     "mode": "parallel",
     "parallel_profile": "auto",
     "workers": "auto",
     "random_seed": 22,
     "show_progress": true
   },
-  "plot_smoothing_window": 21,
   "measures": {
     "bubbles_detection": {
       "enabled": false,
@@ -121,8 +120,8 @@
     "price_discovery_metric": "gonzalo_granger"
   },
   "analysis": {
+    "smoothing_window": 21,
     "dataset": true,
-    "comparison": true,
     "measures": [
       "bubbles_detection",
       "component",
@@ -135,6 +134,7 @@
       "regime_switching",
       "spillover",
       "tail_dependence"
-    ]
+    ],
+    "comparison": true
   }
 }

@@ -55,15 +55,6 @@ end
 
 function plot_boxes(data,names,target,identifier,id)
 
-    finite_values = data(isfinite(data));
-    medians = median(data,1,'omitnan');
-    medians = medians(isfinite(medians));
-    use_log_scale = ~isempty(finite_values) && all(finite_values > 0) && numel(medians) >= 2 && max(medians) / min(medians) >= 20;
-
-    if (use_log_scale)
-        target = [target ' (Log Scale)'];
-    end
-
     f = figure('Name',['dataset_' identifier '_box_plots'],'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
     ax = axes('Parent',f);
     boxplot(ax,data,'Notch','on','Symbol','');
@@ -81,9 +72,7 @@ function plot_boxes(data,names,target,identifier,id)
 
     values = values(isfinite(values));
 
-    if (use_log_scale)
-        set(ax,'YScale','log');
-    end
+    set(ax,'YScale','linear');
 
     if (~isempty(values))
         y_low = min(values);
@@ -95,7 +84,7 @@ function plot_boxes(data,names,target,identifier,id)
             limits = [y_low - padding y_high + padding];
         end
 
-        if (all(isfinite(limits)) && limits(1) < limits(2) && (~use_log_scale || limits(1) > 0))
+        if (all(isfinite(limits)) && limits(1) < limits(2))
             set(ax,'YLim',limits);
         end
     end
