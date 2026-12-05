@@ -9,7 +9,7 @@
 % value = The validated identifiers, with values and dimensions unchanged.
 %
 % [NOTES]
-% Identifiers contain 1 to 10 ASCII characters, start with an alphanumeric
+% Identifiers contain 1 to 16 ASCII characters, start with an alphanumeric
 % character and permit nonconsecutive underscores, hyphens and periods.
 
 function value = validate_identifier_array(value,path,expected_size)
@@ -19,7 +19,7 @@ function value = validate_identifier_array(value,path,expected_size)
     matches = regexp(cellstr(value(:)),pattern,'once');
 
     if (any(cellfun('isempty',matches)))
-        invalid_value(path,'identifiers must contain 1 to 10 ASCII letters, digits, underscores, hyphens or periods, start with a letter or digit and contain no consecutive separators');
+        invalid_value(path,'identifiers must contain 1 to 16 ASCII letters, digits, underscores, hyphens or periods, start with a letter or digit and contain no consecutive separators');
     end
 
     if (numel(unique(lower(value(:)))) ~= numel(value))

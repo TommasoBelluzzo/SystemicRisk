@@ -111,8 +111,7 @@ function test_plot_persistence(test_case)
     cleanup_directory = onCleanup(@()cd(original_directory));
     clear analyze_comparison_result sequential_plot;
     cd(directory);
-    restoredefaultpath();
-    rehash();
+    reset_test_path();
     assertEmpty(test_case,which('analyze_comparison_result'));
 
     f = openfig(fullfile(directory,'comparison_measures.fig'),'new','invisible');
@@ -192,5 +191,12 @@ function result = add_metadata(result,source)
     result.ExecutionSerial = source.ExecutionSerial;
     result.ExecutionDate = source.ExecutionDate;
     result.ResultDate = source.ResultDate;
+
+end
+
+function reset_test_path()
+
+    restoredefaultpath();
+    rehash();
 
 end

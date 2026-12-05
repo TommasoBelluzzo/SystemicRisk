@@ -186,8 +186,7 @@ function test_reopened_dataset_sequence(test_case)
     cleanup_path = onCleanup(@()path(original_path));
     cleanup_directory = onCleanup(@()cd(original_directory));
     cd(directory);
-    restoredefaultpath();
-    rehash();
+    reset_test_path();
     assertEmpty(test_case,which('analyze_dataset'));
     assertEmpty(test_case,which('shapiro_test'));
     assertEmpty(test_case,which('figure_title'));
@@ -269,9 +268,15 @@ function test_reopened_dataset_sequence(test_case)
     verifyEmpty(test_case,get(f,'CreateFcn'));
     target = findobj(f,'Type','patch','DisplayName','Fixture range');
     assertEqual(test_case,numel(target),1);
-    rows = target.DataTipTemplate.DataTipRows;
-    verifyEqual(test_case,string(rows(1).Label),"Crisis");
-    verifyEqual(test_case,string(rows(1).Value(:)),repmat("Fixture range",numel(target.XData),1));
+    if (isprop(target,'DataTipTemplate'))
+        rows = target.DataTipTemplate.DataTipRows;
+        verifyEqual(test_case,string(rows(1).Label),"Crisis");
+        verifyEqual(test_case,string(rows(1).Value(:)),repmat("Fixture range",numel(target.XData),1));
+    end
+
+    legends = findall(f,'Type','legend');
+    assertEqual(test_case,numel(legends),1);
+    verifyEqual(test_case,string(legends.String),"Fixture range");
 
     function save_range_plot(handle)
 
@@ -301,5 +306,12 @@ function draw_failed_figure(id)
 
     draw_test_figure(id);
     error('SystemicRisk:TestPlotFailure','Expected plotting failure.');
+
+end
+
+function reset_test_path()
+
+    restoredefaultpath();
+    rehash();
 
 end

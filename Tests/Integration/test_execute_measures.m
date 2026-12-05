@@ -151,8 +151,8 @@ function test_dataset_only_analysis(test_case)
     verifyTrue(test_case,execution.DatasetAnalysisRequested);
     verifyTrue(test_case,execution.DatasetAnalyzed);
     verifyTrue(test_case,execution.ComparisonAnalysisRequested);
-    verifyEmpty(test_case,execution.ExpectedAnalysisFamilies);
-    verifyEmpty(test_case,execution.AnalyzedFamilies);
+    verifyEqual(test_case,execution.ExpectedAnalysisFamilies,strings(1,0));
+    verifyEqual(test_case,execution.AnalyzedFamilies,strings(1,0));
     verifyEqual(test_case,[execution.PlotCounts.Family],"dataset");
     verifyFalse(test_case,isfield(results,'Comparison'));
     verifyEmpty(test_case,execution.Errors);

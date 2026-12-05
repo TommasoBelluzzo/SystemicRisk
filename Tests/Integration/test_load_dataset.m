@@ -180,15 +180,15 @@ end
 function test_compact_identifiers(test_case)
 
     dataset = minimal_dataset();
-    dataset.FirmNames = ["A_1","BRK.B","C-3"];
-    dataset.IndexName = "INDEX-1";
-    dataset.StateVariableNames = ["RATE_1","SPREAD.2"];
+    dataset.FirmNames = ["A_12345678901234","BRK.B","C-3"];
+    dataset.IndexName = "INDEX-1234567890";
+    dataset.StateVariableNames = ["RATE_12345678901","SPREAD.2"];
     dataset.StateVariables = repmat([0 1; 2 3; -1 0],84,1);
-    dataset.Groups = struct('Names',["Commercial Banks";"Long Descriptive Group Name"],'ShortNames',["CB_1";"INS-2"],'Membership',[1 2 1]);
+    dataset.Groups = struct('Names',["Commercial Banks";"Long Descriptive Group Name"],'ShortNames',["CB_1234567890123";"INS-2"],'Membership',[1 2 1]);
     dataset.Crises = struct('Type',"events",'Names',"Long Descriptive Crisis Name",'StartDates',dataset.Dates(10),'EndDates',dataset.Dates(10));
     verifyTrue(test_case,isequaln(load_source(test_case,dataset),dataset));
 
-    invalid = ["A..B","A_-B","TooLongName","A B"];
+    invalid = ["A..B","A_-B","12345678901234567","A B"];
 
     for i = 1:numel(invalid)
         modified = dataset;

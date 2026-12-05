@@ -49,7 +49,7 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
     families = families(order);
     analysis = configuration.Analysis;
     identifiers = [families.Identifier];
-    expected_analysis_families = identifiers(ismember(identifiers,analysis.Measures));
+    expected_analysis_families = reshape(identifiers(ismember(identifiers,analysis.Measures)),1,[]);
 
     if (analysis.Dataset || ~isempty(expected_analysis_families) || ...
             (analysis.Comparison && nnz([families.Identifier] ~= "cross_quantilogram") >= 2))

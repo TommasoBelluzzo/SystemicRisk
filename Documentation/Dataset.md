@@ -75,7 +75,7 @@ All applicable dimensions must be positive integers.\
 
 ### Compact Identifiers
 
-`FirmNames`, `IndexName`, `StateVariableNames` and `Groups.ShortNames` must contain 1–10 ASCII characters. The first character must be a letter or digit; subsequent characters may also include `_`, `-` and `.`. Adjacent separators of any combination are prohibited. Identifiers are case-insensitively unique within each field and are preserved exactly as supplied. Spaces are prohibited. `Groups.Names` and `Crises.Names` remain descriptive labels and are not subject to these restrictions.
+`FirmNames`, `IndexName`, `StateVariableNames` and `Groups.ShortNames` must contain 1–16 ASCII characters. The first character must be a letter or digit; subsequent characters may also include `_`, `-` and `.`. Adjacent separators of any combination are prohibited. Identifiers are case-insensitively unique within each field and are preserved exactly as supplied. Spaces are prohibited. `Groups.Names` and `Crises.Names` remain descriptive labels and are not subject to these restrictions.
 
 ### Balance Sheet
 

@@ -14,7 +14,7 @@ end
 
 function test_valid_identifiers(test_case)
 
-    values = ["A","0","BRK.B","a_b-C.9","1234567890","A_"];
+    values = ["A","0","BRK.B","a_b-C.9","1234567890123456","A_"];
     verifyEqual(test_case,validate_identifier_array(values,'value',[1 6]),values);
     verifyEqual(test_case,validate_identifier_array(values.','value',[6 1]),values.');
     verifyEqual(test_case,validate_identifier_array("Ab-1",'value',[1 1]),"Ab-1");
@@ -24,7 +24,7 @@ end
 
 function test_invalid_identifiers(test_case)
 
-    values = ["",string(missing),"12345678901","_A","-A",".A","A B"," A","A ","A/B","A:B","A+B","A@B","Aé", ...
+    values = ["",string(missing),"12345678901234567","_A","-A",".A","A B"," A","A ","A/B","A:B","A+B","A@B","Aé", ...
         "A__B","A..B","A--B","A_-B","A_.B","A-_B","A-.B","A._B","A.-B","_______","A__", ...
         string(['A' char(9) 'B']),string(['A' char(10) 'B']),string(['A' char(0) 'B'])];
 

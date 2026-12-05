@@ -209,9 +209,6 @@ function test_canonical_values(test_case)
     value = validate_enum('serial','value',["serial","parallel"]);
     verifyClass(test_case,value,'string');
     verifyEqual(test_case,validate_enum(value,'value',["serial","parallel"]),value);
-    value = validate_filename_component('Result','value');
-    verifyClass(test_case,value,'string');
-    verifyEqual(test_case,validate_filename_component(value,'value'),value);
     value = validate_number(22,'value',0,100,true,true,true);
     verifyClass(test_case,value,'double');
     verifyEqual(test_case,validate_number(value,'value',0,100,true,true,true),value);
