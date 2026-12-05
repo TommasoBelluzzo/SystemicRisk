@@ -186,11 +186,11 @@ function plot_pca(ds,id)
     [~,indices] = max(abs(coefficients),[],1);
     coefficients_max_len = sqrt(max(sum(coefficients.^2,2)));
     coefficients_columns_sign = sign(coefficients(indices + (0:coefficients_rows:((coefficients_columns-1)*coefficients_rows))));
-    coefficients = bsxfun(@times,coefficients,coefficients_columns_sign);
+    coefficients = coefficients .* coefficients_columns_sign;
 
     scores = ds.PCAScoresOverall(:,1:3);
     scores_rows = size(scores,1);
-    scores = bsxfun(@times,(coefficients_max_len .* (scores ./ max(abs(scores(:))))),coefficients_columns_sign);
+    scores = (coefficients_max_len .* (scores ./ max(abs(scores(:))))) .* coefficients_columns_sign;
 
     area_begin = zeros(coefficients_rows,1);
     area_end = NaN(coefficients_rows,1);

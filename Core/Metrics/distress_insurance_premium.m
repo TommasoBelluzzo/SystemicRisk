@@ -134,7 +134,7 @@ function [theta,theta_p] = exponential_twist(phi,w,l)
     persistent options;
 
     if (isempty(options))
-        options = optimset(optimset(@fminunc),'Diagnostics','off','Display','off','LargeScale','off');
+        options = optimset(optimset(@fminunc),'Algorithm','quasi-newton','Diagnostics','off','Display','off');
     end
 
     [c,n] = size(phi);

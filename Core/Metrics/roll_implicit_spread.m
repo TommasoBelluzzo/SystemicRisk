@@ -60,8 +60,8 @@ function g = gibbs_sampler(p,w,c,s2)
         dq = diff(q);
 
         d = 1 + ((1 / s2) * (dq.' * dq));
-        mu = linsolve(d,(1 / s2) * (dq.' * dp));
-        rho = inv(d);
+        mu = ((1 / s2) * (dq.' * dp)) / d;
+        rho = 1 / d;
         c = mvnrnd_truncated(mu,rho);
 
         u = dp - (c .* dq);

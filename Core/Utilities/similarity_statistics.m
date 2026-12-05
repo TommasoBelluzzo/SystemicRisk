@@ -38,13 +38,13 @@ end
 
 function dcor = calculate_dcor(x1,x2)
 
-    d1 = sqrt(bsxfun(@minus,x1,x1.').^2);
+    d1 = abs(x1 - x1.');
     m1 = mean(d1,1);
-    k1 = bsxfun(@minus,bsxfun(@minus,d1,m1.'),m1) + mean(mean(d1));
+    k1 = d1 - m1.' - m1 + mean(mean(d1));
 
-    d2 = sqrt(bsxfun(@minus,x2,x2.').^2);
+    d2 = abs(x2 - x2.');
     m2 = mean(d2,1);
-    k2 = bsxfun(@minus,bsxfun(@minus,d2,m2.'),m2) + mean(mean(d2));
+    k2 = d2 - m2.' - m2 + mean(mean(d2));
 
     v1 = sqrt(mean(mean(k1 .* k1)));
     v2 = sqrt(mean(mean(k2 .* k2)));

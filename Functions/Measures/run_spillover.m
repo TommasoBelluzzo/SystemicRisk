@@ -174,7 +174,7 @@ function result = finalize(ds,results)
             step_index = step_indices(i);
 
             vd_i = vd{step_index};
-            vd_i = bsxfun(@rdivide,vd_i,sum(vd_i,2));
+            vd_i = vd_i ./ sum(vd_i,2);
             result.VarianceDecompositions{step_index} = vd_i;
 
             [sf,st,sn,si] = spillover_metrics(vd_i);

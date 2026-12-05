@@ -51,7 +51,7 @@ function [mu,e,mem_params,dist_params] = multiplicative_error_internal(v,d,z,typ
     persistent options;
 
     if (isempty(options))
-        options = optimset(optimset(@fmincon),'Algorithm','sqp','Diagnostics','off','Display','off','LargeScale','off','MaxSQPIter',1000,'TolFun',1e-6);
+        options = optimset(optimset(@fmincon),'Algorithm','sqp','Diagnostics','off','Display','off','TolFun',1e-6);
     end
 
     switch (type)

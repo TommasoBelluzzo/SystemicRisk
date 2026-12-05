@@ -53,11 +53,11 @@ function [p,h,e,dcc_params,gjr_params] = dcc_gjrgarch_internal(data,dcc_q,dcc_p,
     persistent gjr_options;
 
     if (isempty(dcc_options))
-        dcc_options = optimset(optimset(@fmincon),'Algorithm','sqp','Diagnostics','off','Display','off','LargeScale','off');
+        dcc_options = optimset(optimset(@fmincon),'Algorithm','sqp','Diagnostics','off','Display','off');
     end
 
     if (isempty(gjr_options))
-        gjr_options = optimset(optimset(@fmincon),'Algorithm','sqp','Diagnostics','off','Display','off','LargeScale','off','MaxSQPIter',1000,'TolFun',1e-6);
+        gjr_options = optimset(optimset(@fmincon),'Algorithm','sqp','Diagnostics','off','Display','off','TolFun',1e-6);
     end
 
     [t,n] = size(data);

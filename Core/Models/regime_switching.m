@@ -72,7 +72,7 @@ function [indep_s_params,indep_ns_params,s2_params,p,sprob,dur,cmu,cs2,e] = regi
     persistent options;
 
     if (isempty(options))
-        options = optimset(optimset(@fmincon),'Algorithm','sqp','Diagnostics','off','Display','off','LargeScale','off','MaxSQPIter',1000,'TolFun',1e-6);
+        options = optimset(optimset(@fmincon),'Algorithm','sqp','Diagnostics','off','Display','off','TolFun',1e-6);
     end
 
     t = numel(dep);

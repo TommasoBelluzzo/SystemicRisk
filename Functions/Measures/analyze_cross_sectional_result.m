@@ -248,8 +248,8 @@ function plot_correlations(ds,id)
     [rho,pval] = corr(ds.Averages);
     rho(isnan(rho)) = 0;
 
-    z = bsxfun(@minus,ds.Averages,mu);
-    z = bsxfun(@rdivide,z,sigma);
+    z = ds.Averages - mu;
+    z = z ./ sigma;
     z = z(:);
     z_limits = [min(z,[],'omitnan') max(z,[],'omitnan')];
 

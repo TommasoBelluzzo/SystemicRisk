@@ -64,11 +64,11 @@ end
 function plot_spillovers(ds,id,smoothing_window)
 
     from = smooth_data(ds.SpilloversFrom,smoothing_window);
-    from = bsxfun(@rdivide,from,sum(from,2,'omitnan'));
+    from = from ./ sum(from,2,'omitnan');
     from(isnan(from)) = 0;
 
     to = smooth_data(ds.SpilloversTo,smoothing_window);
-    to = bsxfun(@rdivide,to,sum(to,2,'omitnan'));
+    to = to ./ sum(to,2,'omitnan');
     to(isnan(to)) = 0;
 
     net = smooth_data(ds.SpilloversNet,smoothing_window);

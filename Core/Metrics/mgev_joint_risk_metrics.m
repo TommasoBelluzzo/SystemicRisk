@@ -34,7 +34,7 @@ function [jvars,jes] = mgev_joint_risk_metrics_internal(l,k)
     persistent q;
 
     if (isempty(options))
-        options = optimset(optimset(@fmincon),'Algorithm','sqp','Diagnostics','off','Display','off','LargeScale','off');
+        options = optimset(optimset(@fmincon),'Algorithm','sqp','Diagnostics','off','Display','off');
     end
 
     if (isempty(q))
