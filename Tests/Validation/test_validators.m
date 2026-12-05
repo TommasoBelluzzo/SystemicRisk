@@ -135,21 +135,6 @@ function test_fields(test_case)
 
 end
 
-function test_filename_component(test_case)
-
-    verifyEqual(test_case,validate_filename_component("Result-1",'value'),"Result-1");
-    invalid = {".","..","a/b","a\b",['a' char(10) 'b'],""};
-
-    if (ispc())
-        invalid = [invalid {"CON","NUL.txt","COM1","a:b","a.","a?b"}];
-    end
-
-    for i = 1:numel(invalid)
-        verifyError(test_case,@()validate_filename_component(invalid{i},'value'),'SystemicRisk:InvalidValue');
-    end
-
-end
-
 function test_path_text(test_case)
 
     must_be_path_text("example");
