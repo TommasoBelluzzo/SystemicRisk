@@ -73,7 +73,7 @@ end
 function test_save_error_cleanup(test_case)
 
     before = findall(groot(),'Type','figure');
-    missing = fullfile(test_case.TestData.Directory,'missing');
+    missing = fullfile(test_case.TestData.Directory,'missing'); %#ok<NASGU>
     lastwarn('','');
     [~,saved,failed] = evalc('safe_plot(@draw_test_figure,missing)');
     [message,identifier] = lastwarn();

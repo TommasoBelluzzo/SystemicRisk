@@ -11,7 +11,7 @@
 % Model labels and firm names are reconstructed from the archived inputs.
 % The legacy display format and conditional dispersion quantity are retained.
 
-function analyze_regime_switching_result(result,dataset,settings,smoothing_window,plotter)
+function analyze_regime_switching_result(result,dataset,~,smoothing_window,plotter)
 
     ds = result;
     [ds.T,ds.N] = size(dataset.Returns);

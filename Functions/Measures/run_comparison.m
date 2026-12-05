@@ -81,7 +81,7 @@ function [result,stopped] = run_comparison(dataset,configuration,pool,results)
     end
 
     result = [];
-    [bar,cleanup_bar] = open_family_progress(execution.ShowProgress,'Calculating comparison measures...');
+    [bar,cleanup_bar] = open_family_progress(execution.ShowProgress,'Calculating comparison measures...'); %#ok<ASGLU>
     pairs = nchoosek(1:n,2);
     stages = numel(methods) + 1;
     task_arguments = cell(size(pairs,1),1);

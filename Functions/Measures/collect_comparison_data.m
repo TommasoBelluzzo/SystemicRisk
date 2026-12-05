@@ -49,12 +49,12 @@ function [data,labels,families] = collect_comparison_data(results,dataset)
                 values = [result.AbsorptionRatio result.CATFIN result.CorrelationSurprise result.TurbulenceIndex];
                 names = ["CO-AR","CO-CATFIN","CO-CS","CO-TI"];
             case "connectedness"
-                values = [result.DCI result.ConnectionsInOut];
-                names = ["CN-DCI","CN-CIO"];
-
                 if (isfield(dataset,'Groups'))
-                    values = [values result.ConnectionsInOutOther];
-                    names = [names "CN-CIOO"];
+                    values = [result.DCI result.ConnectionsInOut result.ConnectionsInOutOther];
+                    names = ["CN-DCI","CN-CIO","CN-CIOO"];
+                else
+                    values = [result.DCI result.ConnectionsInOut];
+                    names = ["CN-DCI","CN-CIO"];
                 end
             case "spillover"
                 values = result.SpilloverIndex;
@@ -70,16 +70,15 @@ function [data,labels,families] = collect_comparison_data(results,dataset)
                 values = result.BubbleCapitalization;
                 names = "BD-BC";
             case "liquidity"
-                values = [result.AverageHHLR result.AverageILLIQ];
-                names = ["LI-HHLR","LI-ILLIQ"];
-
                 if (isfield(result,'AverageILLIQC'))
-                    values = [values result.AverageILLIQC];
-                    names = [names "LI-ILLIQC"];
+                    values = [result.AverageHHLR result.AverageILLIQ result.AverageILLIQC ...
+                        result.AverageRIS result.AverageTR result.AverageVR];
+                    names = ["LI-HHLR","LI-ILLIQ","LI-ILLIQC","LI-RIS","LI-TR","LI-VR"];
+                else
+                    values = [result.AverageHHLR result.AverageILLIQ ...
+                        result.AverageRIS result.AverageTR result.AverageVR];
+                    names = ["LI-HHLR","LI-ILLIQ","LI-RIS","LI-TR","LI-VR"];
                 end
-
-                values = [values result.AverageRIS result.AverageTR result.AverageVR];
-                names = [names "LI-RIS","LI-TR","LI-VR"];
             case "cross_sectional"
                 values = [result.AverageCAViaR result.AverageCoVaR result.AverageDeltaCoVaR ...
                     result.AverageMES result.AverageSES result.AverageSRISK];

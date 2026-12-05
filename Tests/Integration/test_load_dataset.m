@@ -75,11 +75,11 @@ function test_file_contract(test_case)
     verifyError(test_case,@()load_dataset(char(file)),'SystemicRisk:InvalidPath');
     verifyError(test_case,@()load_dataset(""),'SystemicRisk:InvalidPath');
 
-    wrong = dataset; %#ok<NASGU>
+    wrong = dataset;
     save(file,'wrong');
     verifyError(test_case,@()load_dataset(file),'SystemicRisk:InvalidDatasetFile');
 
-    extra = 1; %#ok<NASGU>
+    extra = 1;
     save(file,'dataset','extra');
     verifyError(test_case,@()load_dataset(file),'SystemicRisk:InvalidDatasetFile');
     verifyError(test_case,@()load_source(test_case,1),'SystemicRisk:InvalidDatasetFile');

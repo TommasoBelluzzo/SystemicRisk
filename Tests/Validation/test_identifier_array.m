@@ -26,7 +26,7 @@ function test_invalid_identifiers(test_case)
 
     values = ["",string(missing),"12345678901234567","_A","-A",".A","A B"," A","A ","A/B","A:B","A+B","A@B","Aé", ...
         "A__B","A..B","A--B","A_-B","A_.B","A-_B","A-.B","A._B","A.-B","_______","A__", ...
-        string(['A' char(9) 'B']),string(['A' char(10) 'B']),string(['A' char(0) 'B'])];
+        string(['A' char(9) 'B']),string(['A' newline 'B']),string(['A' char(0) 'B'])];
 
     for i = 1:numel(values)
         verifyError(test_case,@()validate_identifier_array(values(i),'value',[1 1]),'SystemicRisk:InvalidValue');

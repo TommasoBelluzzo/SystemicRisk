@@ -417,7 +417,7 @@ end
 
 function test_connectedness_persisted_execution(test_case)
 
-    configuration = install_connectedness_dataset(test_case,false);
+    install_connectedness_dataset(test_case,false);
     raw = test_case.TestData.Raw;
     configuration = write_configuration(test_case,raw);
     [results,directory] = execute(test_case,configuration);
@@ -690,7 +690,7 @@ end
 
 function test_spillover_persisted_execution(test_case)
 
-    configuration = install_spillover_dataset(test_case,false);
+    install_spillover_dataset(test_case,false);
     raw = test_case.TestData.Raw;
     raw.measures.spillover.fevd_type = 'orthogonal';
     raw.measures.spillover.window_step = 1;
@@ -1744,7 +1744,7 @@ function test_dip_minimum_uniqueness(test_case)
 
 end
 
-function [results,directory] = execute_expected_diagnostic(test_case,configuration,message)
+function [results,directory] = execute_expected_diagnostic(test_case,configuration,message) %#ok<INUSD>
 
     % Capture deliberate failure and cancellation diagnostics only in these tests.
     [diagnostics,results,directory] = evalc('execute_with_plots(test_case,configuration)');

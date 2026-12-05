@@ -9,7 +9,7 @@
 % Validation checks shapes and sample alignment, not optimizer convergence
 % or the scientific validity of the legacy estimators.
 
-function validate_cross_sectional_result(result,dataset,settings)
+function validate_cross_sectional_result(result,dataset,~)
 
     common = {'SchemaVersion','Family','ExecutionSerial','ExecutionDate','ResultDate'};
     measures = {'Beta','VaR','ES','CAViaR','CoVaR','DeltaCoVaR','MES','SES','SRISK'};

@@ -27,7 +27,7 @@ function [result,stopped] = run_cross_quantilogram(dataset,configuration,pool)
     [ds,task_arguments] = prepare_execution(dataset,settings,execution);
 
     result = [];
-    [bar,cleanup_bar] = open_family_progress(execution.ShowProgress,'Calculating cross-quantilogram measures...');
+    [bar,cleanup_bar] = open_family_progress(execution.ShowProgress,'Calculating cross-quantilogram measures...'); %#ok<ASGLU>
     [task_results,stopped] = execute_family_tasks(@compute_task,task_arguments,execution.Mode,pool,bar,[0 1]);
 
     if (stopped)

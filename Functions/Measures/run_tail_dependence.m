@@ -28,7 +28,7 @@ function [result,stopped] = run_tail_dependence(dataset,configuration,pool)
     [ds,pair_arguments,frm_arguments] = prepare_execution(dataset,settings,execution);
 
     result = [];
-    [bar,cleanup_bar] = open_family_progress(execution.ShowProgress,'Calculating tail dependence measures (step 1 of 2)...');
+    [bar,cleanup_bar] = open_family_progress(execution.ShowProgress,'Calculating tail dependence measures (step 1 of 2)...'); %#ok<ASGLU>
     [pair_results,stopped] = execute_family_tasks(@compute_pair_task,pair_arguments,execution.Mode,pool,bar,[0 0.1]);
 
     if (stopped)

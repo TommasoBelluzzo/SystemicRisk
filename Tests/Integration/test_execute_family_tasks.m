@@ -68,7 +68,7 @@ function test_distress_offsets(test_case)
 
 end
 
-function value = failing_task(~)
+function value = failing_task(~) %#ok<STOUT>
 
     error('SystemicRisk:TestTaskFailure','Expected task failure.');
 

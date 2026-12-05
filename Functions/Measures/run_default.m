@@ -26,7 +26,7 @@ function [result,stopped] = run_default(dataset,configuration,pool)
     [ds,task_arguments] = prepare_execution(dataset,settings);
 
     result = [];
-    [bar,cleanup_bar] = open_family_progress(execution.ShowProgress,'Calculating default measures (step 1 of 2)...');
+    [bar,cleanup_bar] = open_family_progress(execution.ShowProgress,'Calculating default measures (step 1 of 2)...'); %#ok<ASGLU>
     [task_results,stopped] = execute_family_tasks(@compute_firm_task,task_arguments,execution.Mode,pool,bar,[0 0.1]);
 
     if (stopped)

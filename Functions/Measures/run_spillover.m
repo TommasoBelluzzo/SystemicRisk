@@ -27,7 +27,7 @@ function [result,stopped] = run_spillover(dataset,configuration,pool)
     [ds,task_arguments] = prepare_execution(dataset,settings,execution);
 
     result = [];
-    [bar,cleanup_bar] = open_family_progress(execution.ShowProgress,'Calculating spillover measures...');
+    [bar,cleanup_bar] = open_family_progress(execution.ShowProgress,'Calculating spillover measures...'); %#ok<ASGLU>
     [task_results,stopped] = execute_family_tasks(@compute_task,task_arguments,execution.Mode,pool,bar,[0 1]);
 
     if (stopped)

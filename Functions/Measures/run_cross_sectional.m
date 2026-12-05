@@ -26,7 +26,7 @@ function [result,stopped] = run_cross_sectional(dataset,configuration,pool)
     [ds,task_arguments] = prepare_execution(dataset,settings);
 
     result = [];
-    [bar,cleanup_bar] = open_family_progress(execution.ShowProgress,'Calculating cross-sectional measures...');
+    [bar,cleanup_bar] = open_family_progress(execution.ShowProgress,'Calculating cross-sectional measures...'); %#ok<ASGLU>
     [task_results,stopped] = execute_family_tasks(@compute_task,task_arguments,execution.Mode,pool,bar,[0 1]);
 
     if (stopped)
