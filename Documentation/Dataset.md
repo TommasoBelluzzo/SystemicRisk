@@ -73,6 +73,10 @@ All applicable dimensions must be positive integers.\
 * `Currency` must be supplied if any of `Prices`, `Volumes`, `Capitalizations`, `Assets`, `Equity`, `Liabilities` or `SeparateAccounts` is supplied.
 * `Currency` accepts both current and historical ISO 4217 monetary codes; `XXX` indicates an unknown currency.
 
+### Compact Identifiers
+
+`FirmNames`, `IndexName`, `StateVariableNames` and `Groups.ShortNames` must contain 1–10 ASCII characters. The first character must be a letter or digit; subsequent characters may also include `_`, `-` and `.`. Adjacent separators of any combination are prohibited. Identifiers are case-insensitively unique within each field and are preserved exactly as supplied. Spaces are prohibited. `Groups.Names` and `Crises.Names` remain descriptive labels and are not subject to these restrictions.
+
 ### Balance Sheet
 
 The following table describes the behavior for each combination of supplied fields:

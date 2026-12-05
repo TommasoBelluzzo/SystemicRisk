@@ -37,6 +37,11 @@ function [saved,failed] = safe_plot(handle,analysis_directory)
 
     try
         handle(id);
+        figures = findall(groot(),'Type','figure','Tag',id);
+
+        for i = 1:numel(figures)
+            format_literal_labels(figures(i));
+        end
     catch exception
         delete_owned_figures(id);
         failed = 1;
@@ -80,6 +85,37 @@ function [saved,failed] = safe_plot(handle,analysis_directory)
     end
 
     clear cleanup;
+
+end
+
+function format_literal_labels(f)
+
+    axes_handles = findall(f,'-property','TickLabelInterpreter');
+    if (~isempty(axes_handles))
+        set(axes_handles,'TickLabelInterpreter','none');
+    end
+
+    types = {'text','legend'};
+
+    for i = 1:numel(types)
+        handles = findall(f,'Type',types{i});
+
+        for j = 1:numel(handles)
+            if (any(contains(string(get(handles(j),'String')),'_'),'all'))
+                set(handles(j),'Interpreter','none');
+            end
+        end
+    end
+
+    charts = findall(f,'-property','DataTipTemplate');
+
+    for i = 1:numel(charts)
+        template = charts(i).DataTipTemplate;
+
+        if (~isempty(template) && isprop(template,'Interpreter'))
+            template.Interpreter = 'none';
+        end
+    end
 
 end
 

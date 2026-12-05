@@ -68,14 +68,10 @@ function dataset = validate_dataset(dataset)
     end
 
     dataset.Dates = validate_datetime_array(dataset.Dates,'dataset.Dates',[t 1],false);
-    dataset.FirmNames = validate_string_array(dataset.FirmNames,'dataset.FirmNames',[1 n]);
+    dataset.FirmNames = validate_identifier_array(dataset.FirmNames,'dataset.FirmNames',[1 n]);
 
     if (any(dataset.Dates(2:end) <= dataset.Dates(1:end-1)))
         invalid_value('dataset.Dates','observation dates must be strictly increasing');
-    end
-
-    if (numel(unique(lower(dataset.FirmNames))) ~= n)
-        invalid_value('dataset.FirmNames','firm identifiers must be unique (case-insensitive)');
     end
 
     dataset.Returns = validate_numeric_array(dataset.Returns,'dataset.Returns',[t n],-Inf,Inf,false,false,false,true);
@@ -97,7 +93,7 @@ function dataset = validate_dataset(dataset)
         dataset.Currency = validate_currency(dataset.Currency);
     end
 
-    dataset.IndexName = validate_string_array(dataset.IndexName,'dataset.IndexName',[1 1]);
+    dataset.IndexName = validate_identifier_array(dataset.IndexName,'dataset.IndexName',[1 1]);
     dataset.IndexReturns = validate_numeric_array(dataset.IndexReturns,'dataset.IndexReturns',[t 1],-Inf,Inf,false,false,false,false);
 
     if (isfield(dataset,'RiskFreeRate'))
@@ -127,12 +123,8 @@ function dataset = validate_dataset(dataset)
 
     if (isfield(dataset,'StateVariables'))
         k = size(dataset.StateVariableNames,2);
-        dataset.StateVariableNames = validate_string_array(dataset.StateVariableNames,'dataset.StateVariableNames',[1 k]);
+        dataset.StateVariableNames = validate_identifier_array(dataset.StateVariableNames,'dataset.StateVariableNames',[1 k]);
         dataset.StateVariables = validate_numeric_array(dataset.StateVariables,'dataset.StateVariables',[t k],-Inf,Inf,false,false,false,false);
-
-        if (numel(unique(lower(dataset.StateVariableNames))) ~= k)
-            invalid_value('dataset.StateVariableNames','state-variable identifiers must be unique (case-insensitive)');
-        end
     end
 
     if (isfield(dataset,'InsolvencyDates'))
@@ -203,15 +195,11 @@ function groups = validate_groups(groups,n)
     validate_fields(groups,{'Names','ShortNames','Membership'},'dataset.Groups');
     g = size(groups.Names,1);
     groups.Names = validate_string_array(groups.Names,'dataset.Groups.Names',[g 1]);
-    groups.ShortNames = validate_string_array(groups.ShortNames,'dataset.Groups.ShortNames',[g 1]);
+    groups.ShortNames = validate_identifier_array(groups.ShortNames,'dataset.Groups.ShortNames',[g 1]);
     groups.Membership = validate_numeric_array(groups.Membership,'dataset.Groups.Membership',[1 n],1,g,true,true,true,false);
 
     if (numel(unique(lower(groups.Names))) ~= g)
         invalid_value('dataset.Groups.Names','group names must be unique (case-insensitive)');
-    end
-
-    if (numel(unique(lower(groups.ShortNames))) ~= g)
-        invalid_value('dataset.Groups.ShortNames','group abbreviations must be unique (case-insensitive)');
     end
 
     if (numel(unique(groups.Membership)) ~= g)

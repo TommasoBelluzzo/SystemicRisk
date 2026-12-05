@@ -28,9 +28,9 @@ function sequential_plot_internal(core,id)
     f = figure('Name',core.FigureName,'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     uicontrol('Parent',f,'Style','text','String',core.InnerTitle,'Units','normalized', ...
-        'Position',[0.05 0.95 0.90 0.04],'FontSize',get(f,'DefaultAxesFontSize') + 4, ...
+        'Position',[0.05 0.96 0.90 0.04],'FontSize',get(f,'DefaultAxesFontSize') + 4, ...
         'BackgroundColor',get(f,'Color'),'HorizontalAlignment','center');
-    tabs = uitabgroup('Parent',f,'Units','normalized','Position',[0 0 1 0.94]);
+    tabs = uitabgroup('Parent',f,'Units','normalized','Position',[0 0 1 0.96]);
     pages = gobjects(core.N,1);
 
     for offset = 1:core.N

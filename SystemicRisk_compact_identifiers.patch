@@ -1,0 +1,311 @@
+diff --git a/Functions/Utilities/load_dataset.m b/Functions/Utilities/load_dataset.m
+--- a/Functions/Utilities/load_dataset.m
++++ b/Functions/Utilities/load_dataset.m
+@@ -70,12 +70,8 @@
+     dataset.Dates = validate_datetime_array(dataset.Dates,'dataset.Dates',[t 1],false);
+-    dataset.FirmNames = validate_string_array(dataset.FirmNames,'dataset.FirmNames',[1 n]);
++    dataset.FirmNames = validate_identifier_array(dataset.FirmNames,'dataset.FirmNames',[1 n]);
+ 
+     if (any(dataset.Dates(2:end) <= dataset.Dates(1:end-1)))
+         invalid_value('dataset.Dates','observation dates must be strictly increasing');
+     end
+ 
+-    if (numel(unique(lower(dataset.FirmNames))) ~= n)
+-        invalid_value('dataset.FirmNames','firm identifiers must be unique (case-insensitive)');
+-    end
+-
+     dataset.Returns = validate_numeric_array(dataset.Returns,'dataset.Returns',[t n],-Inf,Inf,false,false,false,true);
+@@ -97,7 +93,7 @@
+         dataset.Currency = validate_currency(dataset.Currency);
+     end
+ 
+-    dataset.IndexName = validate_string_array(dataset.IndexName,'dataset.IndexName',[1 1]);
++    dataset.IndexName = validate_identifier_array(dataset.IndexName,'dataset.IndexName',[1 1]);
+     dataset.IndexReturns = validate_numeric_array(dataset.IndexReturns,'dataset.IndexReturns',[t 1],-Inf,Inf,false,false,false,false);
+ 
+     if (isfield(dataset,'RiskFreeRate'))
+@@ -128,11 +124,7 @@
+     if (isfield(dataset,'StateVariables'))
+         k = size(dataset.StateVariableNames,2);
+-        dataset.StateVariableNames = validate_string_array(dataset.StateVariableNames,'dataset.StateVariableNames',[1 k]);
++        dataset.StateVariableNames = validate_identifier_array(dataset.StateVariableNames,'dataset.StateVariableNames',[1 k]);
+         dataset.StateVariables = validate_numeric_array(dataset.StateVariables,'dataset.StateVariables',[t k],-Inf,Inf,false,false,false,false);
+-
+-        if (numel(unique(lower(dataset.StateVariableNames))) ~= k)
+-            invalid_value('dataset.StateVariableNames','state-variable identifiers must be unique (case-insensitive)');
+-        end
+     end
+ 
+     if (isfield(dataset,'InsolvencyDates'))
+@@ -203,15 +195,11 @@
+     validate_fields(groups,{'Names','ShortNames','Membership'},'dataset.Groups');
+     g = size(groups.Names,1);
+     groups.Names = validate_string_array(groups.Names,'dataset.Groups.Names',[g 1]);
+-    groups.ShortNames = validate_string_array(groups.ShortNames,'dataset.Groups.ShortNames',[g 1]);
++    groups.ShortNames = validate_identifier_array(groups.ShortNames,'dataset.Groups.ShortNames',[g 1]);
+     groups.Membership = validate_numeric_array(groups.Membership,'dataset.Groups.Membership',[1 n],1,g,true,true,true,false);
+ 
+     if (numel(unique(lower(groups.Names))) ~= g)
+         invalid_value('dataset.Groups.Names','group names must be unique (case-insensitive)');
+     end
+ 
+-    if (numel(unique(lower(groups.ShortNames))) ~= g)
+-        invalid_value('dataset.Groups.ShortNames','group abbreviations must be unique (case-insensitive)');
+-    end
+-
+     if (numel(unique(groups.Membership)) ~= g)
+diff --git a/Functions/Validation/validate_identifier_array.m b/Functions/Validation/validate_identifier_array.m
+new file mode 100644
+--- /dev/null
++++ b/Functions/Validation/validate_identifier_array.m
+@@ -0,0 +1,29 @@
++% Validates an array of compact, case-insensitively unique identifiers.
++%
++% [INPUT]
++% value = A non-empty MATLAB string matrix.
++% path = A text scalar identifying the value in diagnostics.
++% expected_size = A 1-by-2 vector of positive integer dimensions.
++%
++% [OUTPUT]
++% value = The validated identifiers, with values and dimensions unchanged.
++%
++% [NOTES]
++% Identifiers contain 1 to 10 ASCII characters, start with an alphanumeric
++% character and permit nonconsecutive underscores, hyphens and periods.
++
++function value = validate_identifier_array(value,path,expected_size)
++
++    value = validate_string_array(value,path,expected_size);
++    pattern = '^(?!.*[_.-]{2})[A-Za-z0-9][A-Za-z0-9_.-]{0,9}$';
++    matches = regexp(cellstr(value(:)),pattern,'once');
++
++    if (any(cellfun('isempty',matches)))
++        invalid_value(path,'identifiers must contain 1 to 10 ASCII letters, digits, underscores, hyphens or periods, start with a letter or digit and contain no consecutive separators');
++    end
++
++    if (numel(unique(lower(value(:)))) ~= numel(value))
++        invalid_value(path,'identifiers must be unique (case-insensitive)');
++    end
++
++end
+diff --git a/Tests/Validation/test_identifier_array.m b/Tests/Validation/test_identifier_array.m
+new file mode 100644
+--- /dev/null
++++ b/Tests/Validation/test_identifier_array.m
+@@ -0,0 +1,49 @@
++function tests = test_identifier_array()
++
++    tests = functiontests(localfunctions);
++
++end
++
++function setupOnce(test_case)
++
++    test_directory = fileparts(mfilename('fullpath'));
++    project_root = fileparts(fileparts(test_directory));
++    test_case.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(project_root,'Functions','Validation')));
++
++end
++
++function test_valid_identifiers(test_case)
++
++    values = ["A","0","BRK.B","a_b-C.9","1234567890","A_"];
++    verifyEqual(test_case,validate_identifier_array(values,'value',[1 6]),values);
++    verifyEqual(test_case,validate_identifier_array(values.','value',[6 1]),values.');
++    verifyEqual(test_case,validate_identifier_array("Ab-1",'value',[1 1]),"Ab-1");
++    verifyEqual(test_case,validate_identifier_array(values,'value',[1 6]),validate_identifier_array(validate_identifier_array(values,'value',[1 6]),'value',[1 6]));
++
++end
++
++function test_invalid_identifiers(test_case)
++
++    values = ["",string(missing),"12345678901","_A","-A",".A","A B"," A","A ","A/B","A:B","A+B","A@B","Aé", ...
++        "A__B","A..B","A--B","A_-B","A_.B","A-_B","A-.B","A._B","A.-B","_______","A__", ...
++        string(['A' char(9) 'B']),string(['A' char(10) 'B']),string(['A' char(0) 'B'])];
++
++    for i = 1:numel(values)
++        verifyError(test_case,@()validate_identifier_array(values(i),'value',[1 1]),'SystemicRisk:InvalidValue');
++    end
++
++    verifyError(test_case,@()validate_identifier_array('A','value',[1 1]),'SystemicRisk:InvalidValue');
++    verifyError(test_case,@()validate_identifier_array({'A'},'value',[1 1]),'SystemicRisk:InvalidValue');
++    verifyError(test_case,@()validate_identifier_array(["A","B"],'value',[2 1]),'SystemicRisk:InvalidValue');
++
++end
++
++function test_case_insensitive_uniqueness(test_case)
++
++    verifyError(test_case,@()validate_identifier_array(["A","a"],'value',[1 2]),'SystemicRisk:InvalidValue');
++    verifyError(test_case,@()validate_identifier_array(["BRK.B";"brk.b"],'value',[2 1]),'SystemicRisk:InvalidValue');
++    verifyError(test_case,@()validate_identifier_array(["A","A"],'value',[1 2]),'SystemicRisk:InvalidValue');
++    values = ["A_B","A-B","A.B"];
++    verifyEqual(test_case,validate_identifier_array(values,'value',[1 3]),values);
++
++end
+diff --git a/Tests/Integration/test_load_dataset.m b/Tests/Integration/test_load_dataset.m
+--- a/Tests/Integration/test_load_dataset.m
++++ b/Tests/Integration/test_load_dataset.m
+@@ -176,4 +176,44 @@
+ 
+ end
+ 
++function test_compact_identifiers(test_case)
++
++    dataset = minimal_dataset();
++    dataset.FirmNames = ["A_1","BRK.B","C-3"];
++    dataset.IndexName = "INDEX-1";
++    dataset.StateVariableNames = ["RATE_1","SPREAD.2"];
++    dataset.StateVariables = repmat([0 1; 2 3; -1 0],84,1);
++    dataset.Groups = struct('Names',["Commercial Banks";"Long Descriptive Group Name"],'ShortNames',["CB_1";"INS-2"],'Membership',[1 2 1]);
++    dataset.Crises = struct('Type',"events",'Names',"Long Descriptive Crisis Name",'StartDates',dataset.Dates(10),'EndDates',dataset.Dates(10));
++    verifyTrue(test_case,isequaln(load_source(test_case,dataset),dataset));
++
++    invalid = ["A..B","A_-B","TooLongName","A B"];
++
++    for i = 1:numel(invalid)
++        modified = dataset;
++        modified.FirmNames(1) = invalid(i);
++        verify_invalid(test_case,modified);
++        modified = dataset;
++        modified.IndexName = invalid(i);
++        verify_invalid(test_case,modified);
++        modified = dataset;
++        modified.StateVariableNames(1) = invalid(i);
++        verify_invalid(test_case,modified);
++        modified = dataset;
++        modified.Groups.ShortNames(1) = invalid(i);
++        verify_invalid(test_case,modified);
++    end
++
++    modified = dataset;
++    modified.FirmNames(2) = lower(modified.FirmNames(1));
++    verify_invalid(test_case,modified);
++    modified = dataset;
++    modified.StateVariableNames(2) = lower(modified.StateVariableNames(1));
++    verify_invalid(test_case,modified);
++    modified = dataset;
++    modified.Groups.ShortNames(2) = lower(modified.Groups.ShortNames(1));
++    verify_invalid(test_case,modified);
++
++end
++
+ function test_returns(test_case)
+diff --git a/Functions/Plotting/sequential_plot.m b/Functions/Plotting/sequential_plot.m
+--- a/Functions/Plotting/sequential_plot.m
++++ b/Functions/Plotting/sequential_plot.m
+@@ -30,7 +30,7 @@
+     uicontrol('Parent',f,'Style','text','String',core.InnerTitle,'Units','normalized', ...
+-        'Position',[0.05 0.95 0.90 0.04],'FontSize',get(f,'DefaultAxesFontSize') + 4, ...
++        'Position',[0.05 0.96 0.90 0.04],'FontSize',get(f,'DefaultAxesFontSize') + 4, ...
+         'BackgroundColor',get(f,'Color'),'HorizontalAlignment','center');
+-    tabs = uitabgroup('Parent',f,'Units','normalized','Position',[0 0 1 0.94]);
++    tabs = uitabgroup('Parent',f,'Units','normalized','Position',[0 0 1 0.96]);
+     pages = gobjects(core.N,1);
+ 
+     for offset = 1:core.N
+diff --git a/Functions/Plotting/safe_plot.m b/Functions/Plotting/safe_plot.m
+--- a/Functions/Plotting/safe_plot.m
++++ b/Functions/Plotting/safe_plot.m
+@@ -38,5 +38,10 @@
+     try
+         handle(id);
++        figures = findall(groot(),'Type','figure','Tag',id);
++
++        for i = 1:numel(figures)
++            format_literal_labels(figures(i));
++        end
+     catch exception
+         delete_owned_figures(id);
+         failed = 1;
+@@ -84,3 +89,34 @@
++end
++
++function format_literal_labels(f)
++
++    axes_handles = findall(f,'-property','TickLabelInterpreter');
++    if (~isempty(axes_handles))
++        set(axes_handles,'TickLabelInterpreter','none');
++    end
++
++    types = {'text','legend'};
++
++    for i = 1:numel(types)
++        handles = findall(f,'Type',types{i});
++
++        for j = 1:numel(handles)
++            if (any(contains(string(get(handles(j),'String')),'_'),'all'))
++                set(handles(j),'Interpreter','none');
++            end
++        end
++    end
++
++    charts = findall(f,'-property','DataTipTemplate');
++
++    for i = 1:numel(charts)
++        template = charts(i).DataTipTemplate;
++
++        if (~isempty(template) && isprop(template,'Interpreter'))
++            template.Interpreter = 'none';
++        end
++    end
++
+ end
+ 
+ function publish_figure(f,destination)
+diff --git a/Documentation/Dataset.md b/Documentation/Dataset.md
+--- a/Documentation/Dataset.md
++++ b/Documentation/Dataset.md
+@@ -74,3 +74,7 @@
+ * `Currency` accepts both current and historical ISO 4217 monetary codes; `XXX` indicates an unknown currency.
+ 
++### Compact Identifiers
++
++`FirmNames`, `IndexName`, `StateVariableNames` and `Groups.ShortNames` must contain 1–10 ASCII characters. The first character must be a letter or digit; subsequent characters may also include `_`, `-` and `.`. Adjacent separators of any combination are prohibited. Identifiers are case-insensitively unique within each field and are preserved exactly as supplied. Spaces are prohibited. `Groups.Names` and `Crises.Names` remain descriptive labels and are not subject to these restrictions.
++
+ ### Balance Sheet
+diff --git a/Tests/Integration/test_literal_plot_labels.m b/Tests/Integration/test_literal_plot_labels.m
+new file mode 100644
+--- /dev/null
++++ b/Tests/Integration/test_literal_plot_labels.m
+@@ -0,0 +1,41 @@
++function tests = test_literal_plot_labels()
++
++    tests = functiontests(localfunctions);
++
++end
++
++function setupOnce(test_case)
++
++    root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
++    test_case.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'Functions','Plotting')));
++    test_case.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'Functions','Utilities')));
++
++end
++
++function test_persisted_literal_labels(test_case)
++
++    fixture = test_case.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture());
++    [saved,failed] = safe_plot(@draw_fixture,string(fixture.Folder));
++    assertEqual(test_case,[saved failed],[1 0]);
++    f = openfig(fullfile(fixture.Folder,'literal_fixture.fig'),'new','invisible');
++    cleanup = onCleanup(@()delete(f));
++    ax = findobj(f,'Type','axes');
++    verifyEqual(test_case,ax.TickLabelInterpreter,'none');
++    verifyEqual(test_case,reshape(string(ax.XTickLabel),[],1),["A_B";"C_D"]);
++    verifyEqual(test_case,ax.Title.Interpreter,'none');
++    verifyEqual(test_case,ax.Title.String,'A_B');
++    l = findobj(f,'Type','legend');
++    verifyEqual(test_case,l.Interpreter,'none');
++
++end
++
++function draw_fixture(id)
++
++    f = figure('Name','literal_fixture','Tag',id,'Visible','off');
++    ax = axes('Parent',f);
++    plot(ax,1:2,[1 2],'DisplayName','A_B');
++    set(ax,'XTick',1:2,'XTickLabel',{'A_B','C_D'});
++    title(ax,'A_B');
++    legend(ax,'show');
++
++end
