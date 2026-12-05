@@ -252,29 +252,23 @@ function plot_scores_gc(ds,id)
 
     maximize_figure(f);
 
-    dcm = datacursormode(f);
-    set(dcm,'Enable','on','SnapToDataVertex','off','UpdateFcn',@(targ,evtd)create_tooltip(targ,evtd,s,data_labels,data));
+    pairs = strings(numel(data),1);
+    stats = NaN(numel(data),4);
 
-    function tooltip = create_tooltip(~,evtd,element,data_labels,data)
-
-        targ = get(evtd,'Target');
-
-        if (targ ~= element)
-            tooltip = [];
-            return;
-        end
-
-        [i,j] = ind2sub(size(data),get(evtd,'DataIndex'));
+    for k = 1:numel(data)
+        [i,j] = ind2sub(size(data),k);
+        pairs(k) = string(data_labels{min(i,j)}) + " vs " + string(data_labels{max(i,j)});
         data_ij = data{i,j};
 
-        if (isempty(data_ij))
-            tooltip = '';
-        else
-            vs = [data_labels{min(i,j)} ' vs ' data_labels{max(i,j)}];
-            tooltip = sprintf('%s\nF: %.4f | CV: %.4f\nRestricted Lag: %d\nUnrestricted Lag: %d',vs,data_ij.Stat,data_ij.CV,data_ij.LagR,data_ij.LagU);
+        if (~isempty(data_ij))
+            stats(k,:) = [data_ij.Stat data_ij.CV data_ij.LagR data_ij.LagU];
         end
-
     end
+
+    s.DataTipTemplate.DataTipRows = [dataTipTextRow('Comparison',pairs) ...
+        dataTipTextRow('F',stats(:,1),'%.4f') dataTipTextRow('CV',stats(:,2),'%.4f') ...
+        dataTipTextRow('Restricted Lag',stats(:,3),'%g') dataTipTextRow('Unrestricted Lag',stats(:,4),'%g')];
+    datacursormode(f,'on');
 
 end
 
@@ -309,15 +303,8 @@ function plot_scores_lm(ds,id)
 
     maximize_figure(f);
 
-    dcm = datacursormode(f);
-    set(dcm,'Enable','on','UpdateFcn',@(targ,evtd)create_tooltip(targ,evtd,mfr2));
-
-    function tooltip = create_tooltip(~,evtd,mfr2)
-
-        index = get(evtd,'DataIndex');
-        tooltip = sprintf('MFR2: %.4f',mfr2(index));
-
-    end
+    b.DataTipTemplate.DataTipRows = dataTipTextRow('MFR2',mfr2,'%.4f');
+    datacursormode(f,'on');
 
 end
 
@@ -346,15 +333,8 @@ function plot_scores_pps(ds,id)
 
     maximize_figure(f);
 
-    dcm = datacursormode(f);
-    set(dcm,'Enable','on','UpdateFcn',@(targ,evtd)create_tooltip(targ,evtd,pps));
-
-    function tooltip = create_tooltip(~,evtd,mfr2)
-
-        index = get(evtd,'DataIndex');
-        tooltip = sprintf('PPS: %.4f',mfr2(index));
-
-    end
+    b.DataTipTemplate.DataTipRows = dataTipTextRow('PPS',pps,'%.4f');
+    datacursormode(f,'on');
 
 end
 
@@ -401,29 +381,23 @@ function plot_scores_pd(ds,id)
 
     maximize_figure(f);
 
-    dcm = datacursormode(f);
-    set(dcm,'Enable','on','SnapToDataVertex','off','UpdateFcn',@(targ,evtd)create_tooltip(targ,evtd,s,data_labels,data));
+    pairs = strings(numel(data),1);
+    stats = NaN(numel(data),3);
 
-    function tooltip = create_tooltip(~,evtd,element,data_labels,data)
-
-        targ = get(evtd,'Target');
-
-        if (targ ~= element)
-            tooltip = [];
-            return;
-        end
-
-        [i,j] = ind2sub(size(data),get(evtd,'DataIndex'));
+    for k = 1:numel(data)
+        [i,j] = ind2sub(size(data),k);
+        pairs(k) = string(data_labels{min(i,j)}) + " vs " + string(data_labels{max(i,j)});
         data_ij = data{i,j};
 
-        if (isempty(data_ij))
-            tooltip = '';
-        else
-            vs = [data_labels{min(i,j)} ' vs ' data_labels{max(i,j)}];
-            tooltip = sprintf('%s\nM1: %f\nM2: %f\nLag: %d',vs,data_ij.M1,data_ij.M2,data_ij.Lag);
+        if (~isempty(data_ij))
+            stats(k,:) = [data_ij.M1 data_ij.M2 data_ij.Lag];
         end
-
     end
+
+    s.DataTipTemplate.DataTipRows = [dataTipTextRow('Comparison',pairs) ...
+        dataTipTextRow('M1',stats(:,1),'%.6f') dataTipTextRow('M2',stats(:,2),'%.6f') ...
+        dataTipTextRow('Lag',stats(:,3),'%g')];
+    datacursormode(f,'on');
 
 end
 
@@ -447,18 +421,6 @@ function plot_scores_overall(ds,id)
 
     sm_scores = sm_scores(:,order);
 
-    ctooltips = cell(mn,1);
-
-    for i = 1:mn
-        ctooltip = cell(sm_len,1);
-
-        for j = 1:sm_len
-            ctooltip{j} = [ds.SM{j} ': ' sprintf('%.2f',sm_scores(j,i))];
-        end
-
-        ctooltips{i} = strjoin(ctooltip,newline);
-    end
-
     f = figure('Name','comparison_overall_scores','Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
     b = bar(seq,scores,'FaceColor',[0.749 0.862 0.933]);
@@ -475,14 +437,16 @@ function plot_scores_overall(ds,id)
 
     maximize_figure(f);
 
-    dcm = datacursormode(f);
-    set(dcm,'Enable','on','UpdateFcn',@(targ,evtd)create_tooltip(targ,evtd,ctooltips));
+    for j = 1:sm_len
+        row = dataTipTextRow(ds.SM{j},sm_scores(j,:),'%.2f');
 
-    function tooltip = create_tooltip(~,evtd,ctooltips)
-
-        index = get(evtd,'DataIndex');
-        tooltip = ctooltips{index};
-
+        if (j == 1)
+            b.DataTipTemplate.DataTipRows = row;
+        else
+            b.DataTipTemplate.DataTipRows(end + 1) = row;
+        end
     end
+
+    datacursormode(f,'on');
 
 end

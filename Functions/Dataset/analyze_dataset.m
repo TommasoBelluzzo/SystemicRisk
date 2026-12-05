@@ -352,6 +352,8 @@ function plot_crises(dates,crises,id)
         else
             handles(i) = fill(ax,[start_date end_date end_date start_date],[0 0 1 1],color,'FaceAlpha',0.35,'EdgeColor','none','DisplayName',name);
         end
+
+        handles(i).DataTipTemplate.DataTipRows = dataTipTextRow('Crisis',repmat(string(name),size(handles(i).XData)));
     end
 
     hold(ax,'off');
@@ -363,32 +365,15 @@ function plot_crises(dates,crises,id)
         legend(ax,handles,cellstr(crises.Names),'Location','southoutside','Orientation','horizontal','Interpreter','none');
     end
 
-    enable_cursor = crises.Type == "events" || c > 10;
-    set(f,'CreateFcn',{@configure_crisis_datatips,enable_cursor});
-    configure_crisis_datatips(f,[],enable_cursor);
+    if (crises.Type == "events" || c > 10)
+        datacursormode(f,'on');
+    end
 
     if (crises.Type == "events")
         figure_title(f,'Crises (Events)');
     else
         figure_title(f,'Crises (Ranges)');
     end
-
-end
-
-function configure_crisis_datatips(f,~,enabled)
-
-    dcm = datacursormode(f);
-    set(dcm,'SnapToDataVertex','off','UpdateFcn',@crisis_datatip);
-
-    if (enabled)
-        set(dcm,'Enable','on');
-    end
-
-end
-
-function value = crisis_datatip(~,event)
-
-    value = get(event.Target,'DisplayName');
 
 end
 

@@ -27,11 +27,23 @@ function sequential_plot_internal(core,id)
 
     f = figure('Name',core.FigureName,'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
 
-    button_prev = uicontrol('Parent',f,'String','Previous','Style','pushbutton','Callback',@switch_time_series);
-    set(button_prev,'Enable','off','FontSize',11,'Units','normalized','Position',[0.01 0.94 0.05 0.04]);
+    uicontrol('Parent',f,'Style','text','String',core.InnerTitle,'Units','normalized', ...
+        'Position',[0.05 0.95 0.90 0.04],'FontSize',get(f,'DefaultAxesFontSize') + 4, ...
+        'BackgroundColor',get(f,'Color'),'HorizontalAlignment','center');
+    tabs = uitabgroup('Parent',f,'Units','normalized','Position',[0 0 1 0.94]);
+    pages = gobjects(core.N,1);
 
-    button_next = uicontrol('Parent',f,'String','Next','Style','pushbutton','Callback',@switch_time_series);
-    set(button_next,'Enable','on','FontSize',11,'Units','normalized','Position',[0.94 0.94 0.05 0.04]);
+    for offset = 1:core.N
+        pages(offset) = uitab(tabs,'Title',core.SequenceTitles{offset});
+        draw_page(pages(offset),core,offset);
+    end
+
+    set(tabs,'SelectedTab',pages(1));
+    maximize_figure(f);
+
+end
+
+function draw_page(page,core,offset)
 
     plots_span = core.PlotsSpan;
     plots_rows = core.PlotsAllocation(1);
@@ -41,10 +53,10 @@ function sequential_plot_internal(core,id)
     subs = gobjects(plots,1);
 
     for i = 1:plots
-        subs(i) = subplot(plots_rows,plots_columns,core.PlotsSpan{i});
+        subs(i) = subplot(plots_rows,plots_columns,core.PlotsSpan{i},'Parent',page);
     end
 
-    core.Function(subs,core.Data(:,1));
+    core.Function(subs,core.Data(:,offset));
 
     for i = 1:plots
         set(subs(i),'Tag',sprintf('SystemicRiskSequenceAxes%d',i));
@@ -139,7 +151,7 @@ function sequential_plot_internal(core,id)
             end
         end
 
-        t = title(sub,core.PlotsTitle{i,1});
+        t = title(sub,core.PlotsTitle{i,offset});
         set(t,'Units','normalized');
 
         if (core.PlotsAdjustable(i))
@@ -147,20 +159,6 @@ function sequential_plot_internal(core,id)
             set(t,'Position',[0.4783 t_position(2) t_position(3)]);
         end
     end
-	
-    setappdata(f,'N',core.N);
-    setappdata(f,'Data',core.Data);
-    setappdata(f,'Function',core.Function);
-    setappdata(f,'InnerTitle',core.InnerTitle);
-    setappdata(f,'SequenceTitles',core.SequenceTitles);
-    setappdata(f,'PlotsAdjustable',core.PlotsAdjustable);
-    setappdata(f,'PlotsTitle',core.PlotsTitle);
-    setappdata(f,'Offset',1);
-    setappdata(f,'PlotsCount',plots);
-
-    figure_title(f,[core.InnerTitle ' - ' core.SequenceTitles{1}]);
-
-    maximize_figure(f);
 
 end
 

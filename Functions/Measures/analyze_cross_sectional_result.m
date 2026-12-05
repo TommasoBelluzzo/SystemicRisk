@@ -144,40 +144,10 @@ function [ax,big_ax] = gplotmatrix_stable(f,x,labels)
         setAxesZoomMotion(hz,ax2(i),'horizontal');        
     end
 
-    for i = 1:n
-        for j = 1:n
-            set(ax1(i,j),'Tag',sprintf('SystemicRiskScatterAxes%d_%d',i,j));
-        end
-    end
-
-    set(f,'CreateFcn',{@configure_scatter_pan,n});
-    configure_scatter_pan(f,[],n);
+    set(ax1(:,1),'YTickLabelMode','auto');
+    set(ax1(n,:),'XTickLabelMode','auto');
 
     ax = [ax1; ax2(:).'];
-
-end
-
-function configure_scatter_pan(f,~,n)
-
-    set(pan(f),'ActionPreCallback',{@scatter_pan_callback,n});
-
-end
-
-function scatter_pan_callback(f,event,n)
-
-    if (~isgraphics(f,'figure'))
-        f = ancestor(event.Axes,'figure');
-    end
-
-    left = findobj(f,'Type','axes','-regexp','Tag','^SystemicRiskScatterAxes[0-9]+_1$');
-    bottom = findobj(f,'Type','axes','-regexp','Tag',sprintf('^SystemicRiskScatterAxes%d_[0-9]+$',n));
-
-    if (numel(left) ~= n || numel(bottom) ~= n)
-        return;
-    end
-
-    set(left,'YTickLabelMode','auto');
-    set(bottom,'XTickLabelMode','auto');
 
 end
 

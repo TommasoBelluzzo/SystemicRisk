@@ -161,56 +161,129 @@ end
 
 function test_reopened_dataset_sequence(test_case)
 
-    % Exercise the real analyzer, nested page-drawing handle, restored axes
-    % and both buttons after the original plotting workspace has returned.
     directory = test_case.TestData.Directory;
     dataset = load_test_dataset();
-    path = fullfile(directory,'dataset.mat');
-    save(path,'dataset');
-    dataset = load_dataset(path);
+    dataset_path = fullfile(directory,'dataset.mat');
+    save(dataset_path,'dataset');
+    dataset = load_dataset(dataset_path);
     dataset.Crises = struct('Type',"events",'Names',"Fixture crisis", ...
         'StartDates',dataset.Dates(10),'EndDates',dataset.Dates(10));
+    dataset.Equity = abs(dataset.Returns);
     analyze_dataset(dataset,21,@save_plot);
+
+    range_directory = fullfile(directory,'ranges');
+    mkdir(range_directory);
+    dataset.Crises = struct('Type',"ranges",'Names',"Fixture range", ...
+        'StartDates',dataset.Dates(10),'EndDates',dataset.Dates(20));
+    analyze_dataset(dataset,21,@save_range_plot);
+
+    equity = smooth_data(dataset.Equity,21);
+
+    clear analyze_dataset sequential_plot shapiro_test figure_title;
+
+    original_path = path();
+    original_directory = pwd();
+    cleanup_path = onCleanup(@()path(original_path));
+    cleanup_directory = onCleanup(@()cd(original_directory));
+    cd(directory);
+    restoredefaultpath();
+    rehash();
+    assertEmpty(test_case,which('analyze_dataset'));
+    assertEmpty(test_case,which('shapiro_test'));
+    assertEmpty(test_case,which('figure_title'));
+
     entries = dir(fullfile(directory,'dataset_log_returns_time_series.fig'));
     assertEqual(test_case,numel(entries),1);
-    clear analyze_dataset sequential_plot switch_time_series;
     f = openfig(fullfile(directory,entries(1).name),'new','invisible');
     cleanup = onCleanup(@()delete(f));
-    next = findobj(f,'Type','uicontrol','String','Next');
-    previous = findobj(f,'Type','uicontrol','String','Previous');
-    assertEqual(test_case,numel(next),1);
-    assertEqual(test_case,numel(previous),1);
-    verifyEqual(test_case,getappdata(f,'Offset'),1);
-    first_axis = findobj(f,'Type','axes','Tag','SystemicRiskSequenceAxes1');
-    assertEqual(test_case,numel(first_axis),1);
-    first_title = get(findobj(f,'Type','text','Parent',findobj(f,'Type','axes','Tag','FigureTitle')),'String');
-    callback = get(next,'Callback');
-    callback(next,[]);
-    verifyEqual(test_case,getappdata(f,'Offset'),2);
-    verifyEqual(test_case,get(previous,'Enable'),'on');
-    second_title = get(findobj(f,'Type','text','Parent',findobj(f,'Type','axes','Tag','FigureTitle')),'String');
-    verifyNotEqual(test_case,second_title,first_title);
-    callback = get(previous,'Callback');
-    callback(previous,[]);
-    verifyEqual(test_case,getappdata(f,'Offset'),1);
-    verifyEqual(test_case,get(previous,'Enable'),'off');
-    verifyNotEmpty(test_case,findobj(f,'Type','axes','Tag','SystemicRiskSequenceAxes1'));
+    tabs = findall(f,'Type','uitabgroup');
+    assertEqual(test_case,numel(tabs),1);
+    verifyEmpty(test_case,get(tabs,'SelectionChangedFcn'));
+    verifyFalse(test_case,isappdata(f,'Function'));
+    verifyFalse(test_case,isappdata(f,'Data'));
+    verifyEqual(test_case,numel(tabs.Children),numel(dataset.FirmNames));
+    verifyEqual(test_case,tabs.SelectedTab.Title,char(dataset.FirmNames(1)));
+
+    for i = 1:numel(dataset.FirmNames)
+        page = findall(tabs,'Type','uitab','Title',char(dataset.FirmNames(i)));
+        assertEqual(test_case,numel(page),1);
+        ax = findall(page,'Type','axes','Tag','SystemicRiskSequenceAxes1');
+        assertEqual(test_case,numel(ax),1);
+        line = findobj(ax,'Type','line');
+        assertEqual(test_case,numel(line),1);
+        verifyEqual(test_case,line.YData(:),dataset.Returns(:,i));
+        distribution = findall(page,'Type','axes','Tag','SystemicRiskSequenceAxes2');
+        assertEqual(test_case,numel(distribution),1);
+        verifyNotEmpty(test_case,findobj(distribution,'Type','histogram'));
+        labels = findobj(distribution,'Type','text');
+        found = false;
+
+        for j = 1:numel(labels)
+            found = found || any(contains(string(labels(j).String),'Shapiro:'),'all');
+        end
+
+        verifyTrue(test_case,found);
+        tabs.SelectedTab = page;
+        drawnow();
+        verifyEqual(test_case,tabs.SelectedTab,page);
+    end
+
+    clear cleanup;
+
+    f = openfig(fullfile(directory,'dataset_equity_time_series.fig'),'new','invisible');
+    cleanup = onCleanup(@()delete(f));
+    tabs = findall(f,'Type','uitabgroup');
+    assertEqual(test_case,numel(tabs),1);
+    verifyEqual(test_case,tabs.SelectedTab.Title,char(dataset.FirmNames(1)));
+
+    for i = 1:numel(dataset.FirmNames)
+        page = findall(tabs,'Type','uitab','Title',char(dataset.FirmNames(i)));
+        assertEqual(test_case,numel(page),1);
+        ax = findall(page,'Type','axes','Tag','SystemicRiskSequenceAxes1');
+        assertEqual(test_case,numel(ax),1);
+        series = findobj(ax,'Type','line');
+        assertEqual(test_case,numel(series),1);
+        verifyEqual(test_case,series.YData(:),equity(:,i));
+        tabs.SelectedTab = page;
+        drawnow();
+        verifyEqual(test_case,tabs.SelectedTab,page);
+    end
+
     clear cleanup;
 
     entries = dir(fullfile(directory,'dataset_crises.fig'));
     assertEqual(test_case,numel(entries),1);
     f = openfig(fullfile(directory,entries(1).name),'new','invisible');
     cleanup = onCleanup(@()delete(f));
-    dcm = datacursormode(f);
-    callback = get(dcm,'UpdateFcn');
-    assertTrue(test_case,isa(callback,'function_handle'));
+    verifyEmpty(test_case,get(f,'CreateFcn'));
     target = findobj(f,'Type','line','DisplayName','Fixture crisis');
     assertEqual(test_case,numel(target),1);
-    verifyEqual(test_case,callback([],struct('Target',target)),'Fixture crisis');
+    rows = target.DataTipTemplate.DataTipRows;
+    verifyEqual(test_case,string(rows(1).Label),"Crisis");
+    verifyEqual(test_case,string(rows(1).Value(:)),repmat("Fixture crisis",numel(target.XData),1));
+
+    clear cleanup;
+
+    f = openfig(fullfile(range_directory,'dataset_crises.fig'),'new','invisible');
+    cleanup = onCleanup(@()delete(f));
+    verifyEmpty(test_case,get(f,'CreateFcn'));
+    target = findobj(f,'Type','patch','DisplayName','Fixture range');
+    assertEqual(test_case,numel(target),1);
+    rows = target.DataTipTemplate.DataTipRows;
+    verifyEqual(test_case,string(rows(1).Label),"Crisis");
+    verifyEqual(test_case,string(rows(1).Value(:)),repmat("Fixture range",numel(target.XData),1));
+
+    function save_range_plot(handle)
+
+        [saved,failed] = safe_plot(handle,range_directory);
+        verifyEqual(test_case,[saved failed],[1 0]);
+
+    end
 
     function save_plot(handle)
 
-        safe_plot(handle,directory);
+        [saved,failed] = safe_plot(handle,directory);
+        verifyEqual(test_case,[saved failed],[1 0]);
 
     end
 

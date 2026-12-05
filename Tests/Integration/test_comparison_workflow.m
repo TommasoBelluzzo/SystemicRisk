@@ -105,6 +105,46 @@ function test_plot_persistence(test_case)
         'comparison_price_discovery.fig','comparison_overall_scores.fig'};
     verifyEqual(test_case,sort({entries.name}),sort(expected));
 
+    original_path = path();
+    original_directory = pwd();
+    cleanup_path = onCleanup(@()path(original_path));
+    cleanup_directory = onCleanup(@()cd(original_directory));
+    clear analyze_comparison_result sequential_plot;
+    cd(directory);
+    restoredefaultpath();
+    rehash();
+    assertEmpty(test_case,which('analyze_comparison_result'));
+
+    f = openfig(fullfile(directory,'comparison_measures.fig'),'new','invisible');
+    cleanup_fig = onCleanup(@()delete(f));
+    tabs = findall(f,'Type','uitabgroup');
+    assertEqual(test_case,numel(tabs),1);
+    verifyEqual(test_case,numel(tabs.Children),numel(result.MeasureLabels));
+    verifyEmpty(test_case,get(tabs,'SelectionChangedFcn'));
+    verifyFalse(test_case,isappdata(f,'Function'));
+    clear cleanup_fig;
+
+    files = expected(4:8);
+    types = {'scatter','bar','bar','scatter','bar'};
+    labels = {{'Comparison','F','CV','Restricted Lag','Unrestricted Lag'}, ...
+        {'MFR2'}, {'PPS'}, {'Comparison','M1','M2','Lag'}, cellstr(result.ScoreMethods)};
+
+    for i = 1:numel(files)
+        f = openfig(fullfile(directory,files{i}),'new','invisible');
+        cleanup_fig = onCleanup(@()delete(f));
+        target = findall(f,'Type',types{i});
+        assertEqual(test_case,numel(target),1);
+        rows = target.DataTipTemplate.DataTipRows;
+        verifyEqual(test_case,string({rows.Label}),reshape(string(labels{i}),1,[]));
+
+        for j = 1:numel(rows)
+            verifyFalse(test_case,isa(rows(j).Value,'function_handle'));
+            verifyEqual(test_case,numel(rows(j).Value),numel(target.XData));
+        end
+
+        clear cleanup_fig;
+    end
+
     function save_plot(handle)
 
         plot_index = plot_index + 1;
