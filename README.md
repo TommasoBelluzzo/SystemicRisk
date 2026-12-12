@@ -184,6 +184,8 @@ Datasets must be built following the structure of default ones included in every
 
 * Some scripts may take very long time to finish in presence of huge datasets and/or extreme parametrizations. The performance of calculations may vary depending on the CPU processing speed and the number of CPU cores available for parallel computing.
 
+* This framework is designed for contemporaneous measurement rather than forecasting. A risk estimate associated with a given observation date represents risk assessed at the close of that date. Observations up to and including that date are admissible for estimation; subsequent observations are not.
+
 ## Example Datasets
 
 The `Datasets` folder includes many premade datasets. The main one (`Example_Large.xlsx`), based on the US financial sector, defines the following entities and data over a period of time ranging from `2002` to `2019` (both included):
