@@ -15,6 +15,7 @@ function analyze_bubbles_detection_result(result,dataset,settings,smoothing_wind
     ds.MonthlyTicks = numel(unique(year(dataset.Dates))) <= 3;
     ds.FirmNames = cellstr(dataset.FirmNames);
     ds.Prices = dataset.Prices;
+    ds.MinimumWindow = max(31,2 * lag_max + 4);
 
     if (settings.CVMethod == "finite_sample")
         cvm = 'FS';
@@ -73,6 +74,13 @@ function plot_indicators(ds,id,smoothing_window)
     set([sub_1 sub_2 sub_3],'XLim',[ds.Dates(1) ds.Dates(end)],'XTickLabelRotation',45);
     set([sub_1 sub_2 sub_3],'XGrid','on','YGrid','on');
 
+    w = ds.MinimumWindow;
+    boundary = ds.Dates(w-1) + (ds.Dates(w) - ds.Dates(w-1)) / 2;
+
+    for ax = [sub_1 sub_2 sub_3]
+        plot_availability_boundary(ax,boundary);
+    end
+
     date_ticks([sub_1 sub_2 sub_3],ds.MonthlyTicks);
 
     figure_title(f,'Indicators');
@@ -105,11 +113,12 @@ function plot_sequence(ds,id,smoothing_window)
         span = min(smoothing_window,offset);
         data_bsadfs(1:offset,i) = smooth_data(data_bsadfs(1:offset,i),span);
         data_cvs(1:offset,i) = smooth_data(data_cvs(1:offset,i),span);
-        data_ps_ot(1:offset,i) = data_ps(1:offset,i) .* ~(bmph(1:offset,i) | brph(1:offset,i));
+        available = isfinite(bmph(1:offset,i)) & isfinite(brph(1:offset,i));
+        data_ps_ot(1:offset,i) = data_ps(1:offset,i) .* (available & bmph(1:offset,i) == 0 & brph(1:offset,i) == 0);
 
-        bm_count = sum(bmph(1:offset,i));
-        br_count = sum(brph(1:offset,i));
-        ot_count = offset - (bm_count + br_count);
+        bm_count = sum(bmph(1:offset,i) == 1 & available);
+        br_count = sum(brph(1:offset,i) == 1 & available);
+        ot_count = sum(available) - (bm_count + br_count);
         data_bds{i} = [ot_count bm_count br_count];
     end
 
@@ -162,6 +171,10 @@ function plot_sequence(ds,id,smoothing_window)
         ps_ot = data{7};
         bd = data{8};
 
+        w = ds.MinimumWindow;
+        boundary = x(w-1) + (x(w) - x(w-1)) / 2;
+        unavailable = (1:numel(x)).' < w;
+
         d = find(isnan(ps),1,'first');
 
         if (isempty(d))
@@ -173,6 +186,8 @@ function plot_sequence(ds,id,smoothing_window)
         sub_1 = subs(1);
 
         hold(sub_1,'on');
+            a0 = plot_phase(sub_1,x,ps,unavailable,[0.750 0.750 0.750],0.5);
+            set(a0,'HandleVisibility','off');
             a1 = plot_phase(sub_1,x,ps,ps_ot,[0.749 0.862 0.933],0.5);
             a2 = plot_phase(sub_1,x,ps,ps_bm,[0.200 0.627 0.173],1);
             a3 = plot_phase(sub_1,x,ps,ps_br,[0.984 0.502 0.447],1);
@@ -185,6 +200,8 @@ function plot_sequence(ds,id,smoothing_window)
             hold(sub_1,'off');
         end
 
+        plot_availability_boundary(sub_1,boundary);
+
         l = legend(sub_1,[a1 a2 a3],'None','Appreciation','Depreciation','Location','south','Orientation','horizontal');
         set(l,'Units','normalized');
         l_position = get(l,'Position');
@@ -193,7 +210,7 @@ function plot_sequence(ds,id,smoothing_window)
         sub_2 = subs(2);
         p1 = plot(sub_2,x,bsadfs,'Color',[0.000 0.447 0.741]);
         hold(sub_2,'on');
-            p2 = plot(sub_2,x,cvs,'Color',[0.000 0.000 0.000],'LineStyle','--');
+            p2 = plot(sub_2,x,cvs,'Color',[1.000 0.000 0.000],'LineStyle','--');
         hold(sub_2,'off');
 
         if (~isempty(xd))
@@ -201,6 +218,8 @@ function plot_sequence(ds,id,smoothing_window)
                 xline(sub_2,xd,'Color',[1.000 0.400 0.400]);
             hold(sub_2,'off');
         end
+
+        plot_availability_boundary(sub_2,boundary);
 
         legend(sub_2,[p1 p2],'BSADF','Critical Values','Location','northwest');
 
@@ -229,6 +248,12 @@ function plot_sequence(ds,id,smoothing_window)
         hold(sub_4,'off');
 
     end
+
+end
+
+function plot_availability_boundary(ax,boundary)
+
+    xline(ax,boundary,'--','Color',[0.500 0.500 0.500],'HandleVisibility','off');
 
 end
 

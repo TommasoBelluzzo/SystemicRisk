@@ -48,6 +48,12 @@ function test_execution_round_trip(test_case)
     assertTrue(test_case,any(isfinite(result.BSADFS),'all'));
     assertSize(test_case,result.CVS,[252 4]);
     assertTrue(test_case,any(isfinite(result.CVS),'all'));
+    verifyTrue(test_case,all(isnan(result.BSADFS(1:30,:)),'all'));
+    verifyTrue(test_case,all(isnan(result.CVS(1:30,:)),'all'));
+    verifyTrue(test_case,all(isfinite(result.BSADFS(31,:))));
+    verifyTrue(test_case,all(isfinite(result.CVS(31,:))));
+    verifyTrue(test_case,all(isnan(result.BSADFS(241:end,4))));
+    verifyTrue(test_case,all(isnan(result.CVS(241:end,4))));
 
     assertSize(test_case,result.Breakdowns,[1 4]);
     assertSize(test_case,result.BUB,[252 4]);
@@ -56,6 +62,18 @@ function test_execution_round_trip(test_case)
     assertSize(test_case,result.COL,[252 4]);
     assertSize(test_case,result.BMPH,[252 4]);
     assertSize(test_case,result.BRPH,[252 4]);
+
+    fields = {'BUB','NBUB','BOM','COL','BMPH','BRPH'};
+
+    for j = 1:numel(fields)
+        values = result.(fields{j});
+        verifyTrue(test_case,all(isnan(values(1:30,:)),'all'));
+        verifyTrue(test_case,all(ismember(values(31:240,:),[0 1]),'all'));
+    end
+
+    for j = 1:numel(result.Breakdowns)
+        verifyTrue(test_case,all(result.Breakdowns{j}(:,1) >= 31));
+    end
 
     verifyTrue(test_case,all(isnan(result.BUB(241:end,4))));
     verifyTrue(test_case,all(isnan(result.NBUB(241:end,4))));
@@ -67,6 +85,7 @@ function test_execution_round_trip(test_case)
     assertSize(test_case,result.MBSADF,[252 1]);
     assertSize(test_case,result.ABSADF,[252 1]);
     assertSize(test_case,result.DBSADF,[252 1]);
+    verifyTrue(test_case,all(isnan([result.MBSADF(1:30) result.ABSADF(1:30) result.DBSADF(1:30)]),'all'));
 
     expected = NaN(252,3);
 
@@ -90,9 +109,15 @@ function test_execution_round_trip(test_case)
 
     assertError(test_case,@()validate_bubbles_detection_result(result,test_case.TestData.Dataset,configuration.Measures.BubblesDetection),"SystemicRisk:InvalidBubblesDetectionResult");
 
+    for j = 1:numel(fields)
+        invalid = original_result;
+        invalid.(fields{j})(30,1) = 0;
+        assertError(test_case,@()validate_bubbles_detection_result(invalid,test_case.TestData.Dataset,configuration.Measures.BubblesDetection),"SystemicRisk:InvalidBubblesDetectionResult");
+    end
+
     % Verify a coherent breakdown before rejecting inconsistent turning points.
     result = original_result;
-    indices = result.ObservationIndices{1};
+    indices = result.ObservationIndices{1}(31:end);
     result.BUB(indices,1) = 0;
     result.NBUB(indices,1) = 0;
     result.BOM(indices,1) = 0;
@@ -115,6 +140,10 @@ function test_execution_round_trip(test_case)
     [result.MBSADF,result.ABSADF,result.DBSADF] = bsadf_indicators(result.BSADFS,result.BMPH,result.BRPH);
 
     validate_bubbles_detection_result(result,dataset,configuration.Measures.BubblesDetection);
+
+    invalid = result;
+    invalid.Breakdowns{1}(1,1) = 30;
+    assertError(test_case,@()validate_bubbles_detection_result(invalid,dataset,configuration.Measures.BubblesDetection),"SystemicRisk:InvalidBubblesDetectionResult");
 
     invalid = result;
     invalid.MBSADF(100) = -1;
@@ -234,12 +263,14 @@ function test_finite_sample_critical_values(test_case)
         stream.Substream = i;
         RandStream.setGlobalStream(stream);
 
-        [bsadfs,cvs,~,~] = psy_detection(dataset.Prices(1:12,i),'FS',settings.CVQuantile,settings.MaxLag,'FIX',NaN);
+        [bsadfs,cvs,~,~] = psy_detection(dataset.Prices(1:32,i),'FS',settings.CVQuantile,settings.MaxLag,'FIX',NaN);
 
-        verifySize(test_case,bsadfs,[12 1]);
-        verifySize(test_case,cvs,[12 1]);
-        verifyTrue(test_case,all(isnan(cvs(1:5))));
-        verifyTrue(test_case,all(isfinite(cvs(6:end))));
+        verifySize(test_case,bsadfs,[32 1]);
+        verifySize(test_case,cvs,[32 1]);
+        verifyTrue(test_case,all(isnan(bsadfs(1:30))));
+        verifyTrue(test_case,all(isnan(cvs(1:30))));
+        verifyTrue(test_case,all(isfinite(bsadfs(31:end))));
+        verifyTrue(test_case,all(isfinite(cvs(31:end))));
     end
     clear cleanup_stream;
 
@@ -261,18 +292,26 @@ function test_invalid_dataset(test_case)
 
     verify_preflight_rejection(test_case,preflight_bubbles_detection(dataset,configuration.Measures.BubblesDetection),"SystemicRisk:InvalidBubblesDetectionDataset");
 
-    dataset = test_case.TestData.ReferenceFullDataset;
-    dataset.DefaultDates(4) = dataset.Dates(61);
-
-    dataset = persist_test_dataset(fullfile(directory,'variant.mat'),dataset);
-    configuration.Measures.BubblesDetection.MaxLag = 10;
-
-    verify_preflight_rejection(test_case,preflight_bubbles_detection(dataset,configuration.Measures.BubblesDetection),"SystemicRisk:InvalidBubblesDetectionDataset");
-
     configuration = test_case.TestData.CanonicalConfiguration;
     configuration.Measures.BubblesDetection.MinBubbleDuration = 51;
 
     verify_preflight_rejection(test_case,preflight_bubbles_detection(test_case.TestData.CanonicalDataset,configuration.Measures.BubblesDetection),"SystemicRisk:InvalidBubblesDetectionDataset");
+
+end
+
+function test_prefix_invariance(test_case)
+
+    p = test_case.TestData.CanonicalDataset.Prices(1:48,1);
+    seed = test_case.TestData.CanonicalConfiguration.Execution.RandomSeed;
+    cleanup_rng = initialize_random_stream('Threefry',seed,1); %#ok<NASGU>
+
+    [short,~,~,~] = psy_detection(p(1:40),'WB',0.95,0,'FIX',NaN,2000,20);
+    [long,~,~,~] = psy_detection(p,'WB',0.95,0,'FIX',NaN,2000,20);
+
+    verifyTrue(test_case,all(isnan(short(1:30))));
+    verifyTrue(test_case,all(isnan(long(1:30))));
+    verifyTrue(test_case,all(isfinite(short(31:end))));
+    verifyEqual(test_case,short(31:end),long(31:40),AbsTol=1e-12);
 
 end
 

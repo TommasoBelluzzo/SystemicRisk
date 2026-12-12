@@ -18,11 +18,12 @@ function decision = preflight_bubbles_detection(dataset,settings)
         mbd = NaN;
     end
 
+    w = max(31,(2 * settings.MaxLag) + 4);
+
     for i = 1:n
         len = lengths(i);
-        w = floor((0.01 + (1.8 / sqrt(max(len,1)))) * len);
 
-        if (w <= 2 * settings.MaxLag + 3 || (~isnan(mbd) && mbd > ceil(0.2 * len)))
+        if (len < w || (~isnan(mbd) && mbd > ceil(0.2 * len)))
             decision = preflight_decision(false,"SystemicRisk:InvalidBubblesDetectionDataset",sprintf('Firm %d has insufficient pre-default observations for the configured ADF lag or bubble duration.',i));
             return;
         end

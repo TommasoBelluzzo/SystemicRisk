@@ -29,11 +29,11 @@ function validate_bubbles_detection_result(result,dataset,settings)
     sample_lengths = repmat(t,1,n);
     present = ~isnan(offsets);
     sample_lengths(present) = offsets(present) - 1;
+    w = max(31,(2 * settings.MaxLag) + 4);
 
     for i = 1:n
         len = sample_lengths(i);
-        w = floor((0.01 + (1.8 / sqrt(max(len,1)))) * len);
-        require(w > 2 * settings.MaxLag + 3,'Insufficient pre-default sample');
+        require(len >= w,'Insufficient pre-default sample');
         require(isstring(settings.MinBubbleDuration) || settings.MinBubbleDuration <= ceil(0.2 * len),'Minimum bubble duration');
         indices = (1:len).';
         require(isequal(result.ObservationIndices{i},indices),'ObservationIndices');
@@ -42,22 +42,22 @@ function validate_bubbles_detection_result(result,dataset,settings)
 
         for j = 1:numel(detail)
             value = result.(detail{j});
-            require(all(isnan(value(len+1:end,i))),detail{j});
+            require(all(isnan(value(1:w-1,i))) && all(isnan(value(len+1:end,i))),detail{j});
         end
 
-        require(all(isnan(result.BSADFS(1:w-1,i))) && all(isnan(result.CVS(1:w-1,i))),'Initial PSY window');
         detection = [result.BUB(indices,i) result.BMPH(indices,i) result.BRPH(indices,i) ...
             result.NBUB(indices,i) result.BOM(indices,i) result.COL(indices,i)];
-        require(all(ismember(detection(:),[0 1])),'Detection flags');
-        require(all(sum(detection(:,[1 4 5 6]),2) <= 1),'Classification overlap');
-        require(all(sum(detection(:,2:3),2) <= 1),'Phase overlap');
-        require(all(sum(detection(:,[1 4 5 6]),2) == sum(detection(:,2:3),2)),'Episode phase alignment');
+        available = detection(w:end,:);
+        require(all(ismember(available(:),[0 1])),'Detection flags');
+        require(all(sum(available(:,[1 4 5 6]),2) <= 1),'Classification overlap');
+        require(all(sum(available(:,2:3),2) <= 1),'Phase overlap');
+        require(all(sum(available(:,[1 4 5 6]),2) == sum(available(:,2:3),2)),'Episode phase alignment');
 
         bd = result.Breakdowns{i};
         require(isa(bd,'double') && isreal(bd) && ~issparse(bd) && ismatrix(bd) && size(bd,2) == 4,'Breakdowns');
         endpoints = bd(:,[1 3]);
         require(all(isfinite(endpoints(:))) && all(endpoints(:) == floor(endpoints(:))),'Breakdown indices');
-        require(all(bd(:,1) >= 1 & bd(:,1) <= bd(:,3) & bd(:,3) <= len),'Breakdown indices');
+        require(all(bd(:,1) >= w & bd(:,1) <= bd(:,3) & bd(:,3) <= len),'Breakdown indices');
         require(all(ismember(bd(:,4),0:4)),'Breakdown classification');
         require(all(bd(2:end,1) > bd(1:end-1,3)),'Overlapping breakdowns');
         two_phases = ismember(bd(:,4),[1 2]);
@@ -67,6 +67,7 @@ function validate_bubbles_detection_result(result,dataset,settings)
         require(all(isnan(bd(~two_phases,2))),'Unexpected turning points');
 
         expected = zeros(len,6);
+        expected(1:w-1,:) = NaN;
 
         for j = 1:size(bd,1)
             a = bd(j,1);
@@ -91,7 +92,7 @@ function validate_bubbles_detection_result(result,dataset,settings)
             end
         end
 
-        require(isequal(detection,expected),'Breakdown detection alignment');
+        require(isequaln(detection,expected),'Breakdown detection alignment');
     end
 
     [mbsadf,absadf,dbsadf] = bsadf_indicators(result.BSADFS,result.BMPH,result.BRPH);

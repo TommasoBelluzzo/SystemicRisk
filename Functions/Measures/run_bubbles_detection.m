@@ -102,8 +102,12 @@ function task = compute_task(p,cvm,cvq,lag_max,lag_sel,mbd,iterations_fs,iterati
 
     [bsadfs,cvs,~,raw_breakdown] = psy_detection(p,cvm,cvq,lag_max,lag_sel,mbd,iterations_fs,iterations_wb,mbg);
 
+    w = max(31,2 * lag_max + 4);
     raw_breakdown = reshape(raw_breakdown,[],6);
+    raw_breakdown = raw_breakdown(raw_breakdown(:,1) >= w,:);
     [detection,breakdown] = psy_classification(p,raw_breakdown(:,[1 3]));
+    detection = double(detection);
+    detection(1:w-1,:) = NaN;
 
     task = struct();
     task.BSADFS = bsadfs;

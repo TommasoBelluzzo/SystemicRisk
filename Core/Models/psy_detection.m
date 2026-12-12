@@ -1,5 +1,5 @@
 % [INPUT]
-% p = A vector of floats [0,Inf) of length t representing the prices.
+% p = A vector of floats [0,Inf) of length t representing the prices, with t >= max(31,2 * lag_max + 4).
 % cvm = A string representing the method for calculating the critical values (optional, default='WB'):
 %   - 'FS' for finite sample critical values;
 %   - 'WB' for wild bootstrap.
@@ -49,8 +49,7 @@ function [bsadfs,cvs,detection,breakdown] = psy_detection(p,cvm,cvq,lag_max,lag_
     p = p(:);
     t = numel(p);
 
-    r0 = 0.01 + (1.8 / sqrt(t));
-    w = floor(r0 * t);
+    w = max(31,2 * lag_max + 4);
 
     bsadfs = psy_test(p,w,lag_max,lag_sel);
 
