@@ -1,0 +1,158 @@
+{
+  "execution": {
+    "dataset": "Datasets/PreparedDataset.mat",
+    "output_directory": "Output",
+    "mode": "parallel",
+    "parallel_profile": "auto",
+    "workers": "auto",
+    "random_seed": 22,
+    "show_progress": true
+  },
+  "measures": {
+    "bubbles_detection": {
+      "enabled": false,
+      "cv_method": "wild_bootstrap",
+      "cv_quantile": 0.95,
+      "max_lag": 0,
+      "lag_selection": "fixed",
+      "min_bubble_duration": "auto",
+      "max_bubble_gap": 10,
+      "iterations_fs": 2000,
+      "iterations_wb": 500
+    },
+    "component": {
+      "enabled": true,
+      "window_length": 252,
+      "catfin_confidence_level": 0.99,
+      "catfin_decay_factor": 0.98,
+      "catfin_gpd_threshold": 0.05,
+      "absorption_fraction": 0.2,
+      "surprise_quantile": 0.75
+    },
+    "connectedness": {
+      "enabled": false,
+      "window_length": 252,
+      "granger_significance": 0.05,
+      "robust_p_values": false,
+      "hac_bw": 0.1,
+      "dci_confidence_level": 0.95,
+      "dci_simulation_iterations": 500
+    },
+    "cross_entropy": {
+      "enabled": false,
+      "window_length": 252,
+      "entity_type": "groups",
+      "recovery_rate": 0.4,
+      "probability_weighting": "exponential",
+      "distribution": "normal",
+      "decay_factor": 0.98,
+      "full_limit": 10,
+      "reduced_size": 6
+    },
+    "cross_quantilogram": {
+      "enabled": false,
+      "quantile": 0.05,
+      "max_lag": 60,
+      "confidence_method": "stationary_bootstrap",
+      "significance_level_sb": 0.05,
+      "bootstrap_iterations": 100,
+      "significance_level_sn": 0.05,
+      "min_subsample_fraction": 0.1
+    },
+    "cross_sectional": {
+      "enabled": false,
+      "confidence_level": 0.95,
+      "caviar_shock": 2,
+      "market_decline": 0.4,
+      "capital_adequacy_ratio": 0.08,
+      "separate_accounts_fraction": 0.4,
+      "liability_roll_months": 3,
+      "dcc_q": 1,
+      "dcc_p": 1,
+      "arch_q": 1,
+      "garch_p": 1
+    },
+    "default": {
+      "enabled": false,
+      "window_length": 252,
+      "option_pricing_model": "black_scholes_merton",
+      "time_to_maturity": 1,
+      "long_short_liabilities_ratio": 3,
+      "capital_adequacy_ratio": 0.08,
+      "systematic_factors": 2,
+      "minu": 0.005,
+      "loss_given_default": 0.55,
+      "lgd_samples": 1000,
+      "importance_sampling_threshold": 0.1,
+      "simulation_samples": 100,
+      "simulation_iterations": 5,
+      "scca_confidence_level": 0.95
+    },
+    "liquidity": {
+      "enabled": false,
+      "long_window_length": 252,
+      "medium_window_length": 21,
+      "short_window_length": 5,
+      "mem_type": "baseline",
+      "mem_q": 1,
+      "mem_p": 1,
+      "roll_sweeps": 500,
+      "roll_initial_innovation_variance": 0.0004
+    },
+    "regime_switching": {
+      "enabled": false,
+      "two_states": true,
+      "three_states": true,
+      "four_states": true
+    },
+    "spillover": {
+      "enabled": false,
+      "window_length": 252,
+      "fevd_type": "generalized",
+      "var_lags": 2,
+      "forecast_horizon": 4
+    },
+    "tail_dependence": {
+      "enabled": false,
+      "window_length": 252,
+      "tail_fraction": 0.1,
+      "tail_direction": "lower",
+      "min_window_fraction": 0.3,
+      "initial_sample_penalty": 0.5,
+      "frm_quantile": 0.05,
+      "frm_max_steps": 100
+    }
+  },
+  "comparison": {
+    "cutoff": 253,
+    "granger_weight": 1,
+    "logistic_weight": 1,
+    "predictive_power_weight": 1,
+    "price_discovery_weight": 1,
+    "max_lag": 21,
+    "lag_selection": "aic",
+    "granger_significance": 0.01,
+    "adjusted_mcfadden_r2": false,
+    "predictive_power_folds": 4,
+    "price_discovery_metric": "gonzalo_granger"
+  },
+  "analysis": {
+    "smoothing_window": 21,
+    "tests_significance": 0.05,
+    "dataset": true,
+    "measures": [
+      "bubbles_detection",
+      "component",
+      "connectedness",
+      "cross_entropy",
+      "cross_quantilogram",
+      "cross_sectional",
+      "default",
+      "liquidity",
+      "regime_switching",
+      "spillover",
+      "tail_dependence"
+    ],
+    "comparison": true
+  }
+}

@@ -1,54 +1,89 @@
 # Auto-detection of text files with LF normalization.
-# This will handle all the file types not listed below.
-*              text=auto
+*               text=auto eol=lf
 
-# Excluded Files
-.gitattributes export-ignore
-.gitignore     export-ignore
+# Repository Configuration
+.gitattributes  text
+.gitignore      text
+.gitkeep        text
+
+# Archives
+*.7z            binary !eol
+*.gz            binary !eol
+*.rar           binary !eol
+*.tar           binary !eol
+*.tgz           binary !eol
+*.zip           binary !eol
 
 # Documents
-*.adoc         text
-*.bibtex       text diff=bibtex
-*.csv          text
-*.doc          diff=astextplain
-*.docx         diff=astextplain
-*.dot          diff=astextplain
-*.md           text
-*.mustache     text
-*.pdf          diff=astextplain
-*.rtf          diff=astextplain
-*.tab          text
-*.tex          text diff=tex
-*.textile      text
-*.tsv          text
-*.sql          text
+*.adoc          text
+*.bibtex        text diff=bibtex
+*.csv           text
+*.doc           binary !eol
+*.docx          binary !eol
+*.md            text diff=markdown
+*.mdx           text diff=markdown
+*.pdf           binary !eol
+*.rtf           binary !eol
+*.tab           text
+*.tex           text diff=tex
+*.tsv           text
 
 # Graphics
-*.eps          binary
-*.gif          binary
-*.ico          binary
-*.jpeg         binary
-*.jpg          binary
-*.png          binary
-*.svg          text
-*.tif          binary
-*.tiff         binary
+*.bmp           binary !eol
+*.eps           binary !eol
+*.gif           binary !eol
+*.ico           binary !eol
+*.jpeg          binary !eol
+*.jpg           binary !eol
+*.png           binary !eol
+*.svg           text
+*.tif           binary !eol
+*.tiff          binary !eol
+*.webp          binary !eol
 
-# Matlab - Source Files
-*.m            text diff=matlab
-*.mu           text diff=matlab
+# Spreadsheets
+*.xls           binary !eol
+*.xlsb          binary !eol
+*.xlsm          binary !eol
+*.xlsx          binary !eol
+*.ods           binary !eol
 
-# Matlab - Binary Files
-*.fig          binary
-*.mat          binary
-*.mdl          binary
-*.mdlp         binary
-*.mex*         binary
-*.mlappinstall binary
-*.mlpkginstall binary
-*.mltbx        binary
-*.mn           binary
-*.p            binary
-*.sldd         binary
-*.slx          binary
-*.slxp         binary
+# Scripts
+*.bat           text eol=crlf
+*.cmd           text eol=crlf
+*.ps1           text
+*.sh            text
+
+# Serialization
+*.ini           text
+*.json          text
+*.toml          text
+*.xml           text
+*.yaml          text
+*.yml           text
+
+# MATLAB - Source Files
+*.m             text diff=matlab
+*.mu            text diff=matlab
+
+# MATLAB - Binary Files
+*.ctf           binary !eol
+*.fig           binary !eol
+*.mat           binary !eol
+*.mex*          binary !eol
+*.mlapp         binary !eol
+*.mlappinstall  binary !eol
+*.mldatx        binary !eol
+*.mlpkginstall  binary !eol
+*.mltbx         binary !eol
+*.mlx           binary !eol
+*.mn            binary !eol
+*.p             binary !eol
+
+# Simulink - Model & Binary Files
+*.mdl           binary !eol
+*.mdlp          binary !eol
+*.sldd          binary !eol
+*.slx           binary !eol
+*.slxc          binary !eol
+*.slxp          binary !eol

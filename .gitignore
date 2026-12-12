@@ -1,26 +1,53 @@
-# Code Generation Folders
+# Operating Systems
+.DS_Store
+._*
+Desktop.ini
+Thumbs.db
+
+# Editors - Local Files
+*.swp
+*.swo
+
+# Microsoft Office
+~$*
+
+# MATLAB - Folders
+/.buildtool/
+/build/
 codegen/
-slprj/
-sccprj/
-
-# Help Folders
 helpsearch*/
-
-# Autosave Files
-*.asv
-*.autosave
-*.m~
-
-# Binary Files
-*.mex*
-
-# Data Files
-*.mat
 octave-workspace
+sccprj/
+slprj/
 
-# Packaged Files
+# MATLAB - Generated & Compiled Files
+*.p
+*.mex*
+*.ctf
+*.slxc
+
+# MATLAB - Packaged Files
 *.mlappinstall
+*.mlpkginstall
 *.mltbx
 
-# Results Folder
-Results/
+# MATLAB - Temporary & Backup Files
+.MATLABDriveTag
+*.asv
+*.autosave
+*.bak
+*.m~
+*.mdl.r*
+*.slx.r*
+matlab_crash_dump.*
+
+# Local - Datasets
+/Datasets/*.mat
+!/Datasets/Example_Large.mat
+!/Datasets/Example_Small_1.mat
+!/Datasets/Example_Small_2.mat
+!/Datasets/Example_Small_3.mat
+
+# Local - Output
+/Output/*
+!/Output/.gitkeep
