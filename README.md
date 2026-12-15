@@ -6,8 +6,9 @@ This framework calculates, analyses and compares the following systemic risk mea
   * `BUB (Bubbles Flag)`
   * `BMPH (Boom Phases Flag)`
   * `BRPH (Burst Phases Flag)`
-  * `BC (Bubbling Capitalization)`
-  * `BCP (Bubbling Capitalization Percentage)`
+  * `MBSADF (Mean Positive BSADF)`
+  * `ABSADF (Appreciation BSADF)`
+  * `DBSADF (Depreciation BSADF)`
   * *References*: [Phillips et al. (2015)](https://doi.org/10.1111/iere.12132), [Phillips & Shi (2018)](https://doi.org/10.1016/bs.host.2018.12.002), [Phillips & Shi (2019)](https://doi.org/10.1111/obes.12307), [Brunnermeier et al. (2020)](https://doi.org/10.1093/rfs/hhaa011)
 * **COMPONENT MEASURES**
   * `AR (Absorption Ratio)` by [Kritzman et al. (2010)](https://doi.org/10.2139/ssrn.1633027)
@@ -77,7 +78,7 @@ If you found it useful to you, please consider making a donation to support its 
 
 ## Requirements
 
-The minimum required `MATLAB` version is `R2014b`. In addition, the following products and toolboxes must be installed in order to properly execute the script:
+The minimum required `MATLAB` version is `R2022b`. In addition, the following products and toolboxes must be installed in order to properly execute the script:
 
 * Computer Vision System Toolbox
 * Curve Fitting Toolbox
@@ -92,9 +93,7 @@ The minimum required `MATLAB` version is `R2014b`. In addition, the following pr
 ## Usage
 
 1. Create a properly structured database (see the section below).
-1. Execute one of the following scripts (they can be edited following your needs and criteria):
-   * `run.m` to perform the computation of systemic risk measures;
-   * `analyze.m` to analyze previously computed systemic risk measures.
+1. Execute `run.m` to compute and analyze the enabled systemic risk measure families. Results and MATLAB figures are saved in a new execution directory.
 
 ## Dataset
 
@@ -184,6 +183,8 @@ Datasets must be built following the structure of default ones included in every
   * If the  dataset parsing process is too slow, the best way to speed it up is to provide a standard `Excel` spreadsheet (`.xlsx`) with no filters and styles, or a binary `Excel` spreadsheet (`.xlsb`).
 
 * Some scripts may take very long time to finish in presence of huge datasets and/or extreme parametrizations. The performance of calculations may vary depending on the CPU processing speed and the number of CPU cores available for parallel computing.
+
+* This framework is designed for contemporaneous measurement rather than forecasting. A risk estimate associated with a given observation date represents risk assessed at the close of that date. Observations up to and including that date are admissible for estimation; subsequent observations are not.
 
 ## Example Datasets
 
