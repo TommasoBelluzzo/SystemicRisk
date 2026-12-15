@@ -27,7 +27,7 @@ function [data,labels,families] = collect_comparison_data(results,dataset)
     for i = 1:numel(registry)
         family = registry(i);
 
-        if (~isfield(results,family.Name) || family.Identifier == "cross_quantilogram")
+        if (~isfield(results,family.Name))
             continue;
         end
 
@@ -62,6 +62,14 @@ function [data,labels,families] = collect_comparison_data(results,dataset)
             case "tail_dependence"
                 values = [result.AverageChi result.AsymptoticDependenceRate result.FinancialRiskMeter];
                 names = ["TD-ACHI","TD-ADR","TD-FRM"];
+            case "cross_quantilogram"
+                values = result.CQI;
+                names = "CQ-CQI";
+
+                if (isfield(result,'PCQI'))
+                    values = [values result.PCQI];
+                    names = [names "CQ-PCQI"];
+                end
             case "regime_switching"
                 values = [result.AverageProbabilities result.JointProbabilities];
                 names = ["RS" + string(result.StateCounts(:).') + "-AP", ...

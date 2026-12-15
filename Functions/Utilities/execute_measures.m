@@ -132,7 +132,7 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
         analysis_eligible = true;
 
         if (analysis.Dataset || ~isempty(expected_analysis_families) || ...
-                (analysis.Comparison && nnz([families.Identifier] ~= "cross_quantilogram") >= 2))
+                (analysis.Comparison && numel(families) >= 2))
             try
                 validate_analysis_smoothing(configuration,dataset);
             catch exception
@@ -178,7 +178,7 @@ function [results,results_directory] = execute_measures(configuration,dataset,pr
             comparison = i > numel(families);
 
             if (comparison)
-                if (nnz(execution.CompletedFamilies ~= "cross_quantilogram") < 2)
+                if (numel(execution.CompletedFamilies) < 2)
                     break;
                 end
 

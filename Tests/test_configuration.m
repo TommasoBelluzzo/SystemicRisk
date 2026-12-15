@@ -188,6 +188,24 @@ function test_cross_quantilogram_compare_field_rejection(test_case)
 
 end
 
+function test_cross_quantilogram_window_length(test_case)
+
+    raw = jsondecode(test_case.TestData.Source);
+    raw.measures.cross_quantilogram.window_length = 21;
+    raw.measures.cross_quantilogram.max_lag = 19;
+
+    configuration = load_source(test_case,jsonencode(raw));
+
+    verifyEqual(test_case,configuration.Measures.CrossQuantilogram.WindowLength,21);
+
+    raw.measures.cross_quantilogram.max_lag = 20;
+    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),"SystemicRisk:InvalidConfigurationValue");
+
+    raw.measures.cross_quantilogram = rmfield(raw.measures.cross_quantilogram,'window_length');
+    verifyError(test_case,@()load_source(test_case,jsonencode(raw)),"SystemicRisk:MissingField");
+
+end
+
 function test_cross_sectional_order_arrays(test_case)
 
     keys = {'arch_q','garch_p'};

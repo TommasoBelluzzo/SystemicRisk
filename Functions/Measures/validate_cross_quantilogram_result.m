@@ -9,12 +9,14 @@ function validate_cross_quantilogram_result(result,dataset,settings)
 
     common = {'SchemaVersion','Family','ExecutionSerial','ExecutionDate','ResultDate'};
     detail = {'CQFullFrom','CQFullTo'};
+    indices_fields = {'CQI'};
 
     if (isfield(dataset,'StateVariables'))
         detail = [detail {'CQPartialFrom','CQPartialTo'}];
+        indices_fields = [indices_fields {'PCQI'}];
     end
 
-    fields = [common detail {'ObservationIndices'}];
+    fields = [common detail indices_fields strcat(indices_fields,'From') strcat(indices_fields,'To') {'ObservationIndices'}];
     require(isstruct(result) && isscalar(result) && all(isfield(result,fields)) && numel(fieldnames(result)) == numel(fields),'Unexpected or missing Cross Quantilogram result fields.');
 
     [t,n] = size(dataset.Returns);
@@ -45,6 +47,33 @@ function validate_cross_quantilogram_result(result,dataset,settings)
         upper = value(:,:,3);
         require(all(isnan(lower(:)) | lower(:) <= 0) && all(isnan(upper(:)) | upper(:) >= 0),detail{i});
     end
+
+    warmup = settings.WindowLength - 1;
+    active = (1:t).' <= sample_lengths;
+    unavailable = ~active;
+    unavailable(1:warmup,:) = true;
+    unavailable(sum(active,2) < 2,:) = true;
+
+    for i = 1:numel(indices_fields)
+        name = indices_fields{i};
+        value = result.(name);
+        require_index(value,[t 1],name);
+        require(all(isnan(value(1:warmup))) && all(isnan(value(sum(active,2) < 2))),name);
+
+        for suffix = {'From','To'}
+            field = [name suffix{1}];
+            direction = result.(field);
+            require_index(direction,[t n],field);
+            require(all(isnan(direction(unavailable))),field);
+        end
+    end
+
+end
+
+function require_index(value,dimensions,name)
+
+    require(isa(value,'double') && isreal(value) && ~issparse(value) && isequal(size(value),dimensions) && ...
+        all(isnan(value(:)) | (value(:) >= 0 & value(:) <= 1)),name);
 
 end
 

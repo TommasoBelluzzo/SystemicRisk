@@ -2,6 +2,12 @@ function decision = preflight_cross_quantilogram(dataset,settings)
 
     decision = preflight_decision(true,"","");
     [t,n] = size(dataset.Returns);
+
+    if (settings.WindowLength > t || settings.WindowLength - settings.MaxLag < 2)
+        decision = preflight_decision(false,"SystemicRisk:InvalidCrossQuantilogramDataset",'The rolling window must fit the sample and retain at least two lag-adjusted observations.');
+        return;
+    end
+
     offsets = get_distress_offsets(dataset.Dates,dataset.DefaultDates);
     lengths = repmat(t,1,n);
     present = ~isnan(offsets);

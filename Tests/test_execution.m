@@ -312,15 +312,17 @@ function test_cancelled_execution(test_case)
 
 end
 
-function test_comparison_excluded_family(test_case)
+function test_comparison_cross_quantilogram_family(test_case)
 
     prepare_case(test_case);
     raw = jsondecode(fileread(fullfile(test_case.TestData.Root,'configuration.json')));
     raw.measures.cross_sectional.enabled = true;
     raw.measures.cross_quantilogram.enabled = true;
+    raw.measures.cross_quantilogram.window_length = raw.measures.component.window_length;
     raw.measures.cross_quantilogram.max_lag = 10;
     raw.measures.cross_quantilogram.bootstrap_iterations = 10;
     raw.measures.cross_quantilogram.min_subsample_fraction = 0;
+    raw.comparison.cutoff = raw.measures.component.window_length + 1;
     configuration = write_configuration(test_case.TestData.Root,raw);
     dataset = rmfield(test_case.TestData.Dataset,{'Capitalizations','Liabilities','Currency'});
 
@@ -330,15 +332,17 @@ function test_comparison_excluded_family(test_case)
     execution = contents.execution;
 
     verifyEqual(test_case,execution.Status,"partial");
-    verifyEqual(test_case,execution.ExpectedFamilies,["component","cross_quantilogram","cross_sectional"]);
-    verifyEqual(test_case,execution.CompletedFamilies,["component","cross_quantilogram"]);
-    verifyEqual(test_case,fieldnames(results),{'Component';'CrossQuantilogram'});
+    verifyEqual(test_case,execution.ExpectedFamilies,["component","cross_quantilogram","cross_sectional","comparison"]);
+    verifyEqual(test_case,execution.CompletedFamilies,["component","cross_quantilogram","comparison"]);
+    verifyEqual(test_case,fieldnames(results),{'Component';'CrossQuantilogram';'Comparison'});
     verifyEmpty(test_case,execution.Errors);
 
     assertEqual(test_case,numel(execution.SkippedFamilies),1);
     verifyEqual(test_case,execution.SkippedFamilies.Family,"cross_sectional");
     verifyEqual(test_case,execution.SkippedFamilies.Identifier,"SystemicRisk:InvalidCrossSectionalDataset");
-    verifyFalse(test_case,isfile(fullfile(directory,'comparison.mat')));
+    verifyTrue(test_case,isfile(fullfile(directory,'comparison.mat')));
+    verifyTrue(test_case,ismember("CQ-CQI",results.Comparison.MeasureLabels));
+    verifyFalse(test_case,ismember("CQ-PCQI",results.Comparison.MeasureLabels));
     verifyEqual(test_case,results.Component.ExecutionSerial,results.CrossQuantilogram.ExecutionSerial);
 
     [manifest,~,~,loaded] = read_test_execution(test_case.TestData.Root,directory);

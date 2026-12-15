@@ -30,6 +30,7 @@ function [result,stopped] = run_comparison(dataset,configuration,pool,results)
         'Component' 'component' 'WindowLength'
         'Connectedness' 'connectedness' 'WindowLength'
         'CrossEntropy' 'cross_entropy' 'WindowLength'
+        'CrossQuantilogram' 'cross_quantilogram' 'WindowLength'
         'Default' 'default' 'WindowLength'
         'Liquidity' 'liquidity' 'LongWindowLength'
         'Spillover' 'spillover' 'WindowLength'

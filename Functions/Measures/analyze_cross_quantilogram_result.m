@@ -4,15 +4,21 @@
 % result = A previously validated canonical Cross Quantilogram result.
 % dataset = The canonical dataset used for execution.
 % settings = The archived Cross Quantilogram configuration section.
+% smoothing_window = The configured smoothing window for plotted indices.
 % plotter = A function handle that safely generates, saves and closes one plot.
 %
 % [NOTES]
-% Cross-quantilograms are indexed by lag, not observation date.
+% Cross-quantilograms are indexed by lag; the indices are aligned by date.
 
-function analyze_cross_quantilogram_result(result,dataset,settings,~,plotter)
+function analyze_cross_quantilogram_result(result,dataset,settings,smoothing_window,plotter)
 
     ds = result;
     ds.N = size(dataset.Returns,2);
+    ds.Dates = dataset.Dates;
+    ds.DefaultDates = dataset.DefaultDates;
+    ds.MonthlyTicks = numel(unique(year(dataset.Dates))) <= 3;
+    ds.WindowLength = settings.WindowLength;
+    ds.Quantile = settings.Quantile;
     ds.Lags = settings.MaxLag;
     ds.PI = isfield(dataset,'StateVariables');
     ds.FirmNames = cellstr(dataset.FirmNames);
@@ -35,10 +41,63 @@ function analyze_cross_quantilogram_result(result,dataset,settings,~,plotter)
     end
 
     plotter(@(id)plot_sequence(ds,'Full',id));
+    plotter(@(id)plot_panel(ds,'Full','CQI',id,smoothing_window));
 
     if (ds.PI)
         plotter(@(id)plot_sequence(ds,'Partial',id));
+        plotter(@(id)plot_panel(ds,'Partial','PCQI',id,smoothing_window));
     end
+
+end
+
+function plot_panel(ds,target,name,id,smoothing_window)
+
+    index = smooth_data(ds.(name),smoothing_window);
+    from = contribution_shares(ds.([name 'From']),index,smoothing_window);
+    to = contribution_shares(ds.([name 'To']),index,smoothing_window);
+
+    f = figure('Name',['cross_quantilogram_' lower(target) '_panel'],'Units','normalized','Position',[100 100 0.85 0.85],'Tag',id);
+
+    sub_1 = subplot(2,2,1);
+    area(sub_1,ds.Dates,from,'EdgeColor',[0.000 0.447 0.741],'FaceColor','none');
+    title(sub_1,[name ' From Others']);
+
+    sub_2 = subplot(2,2,3);
+    area(sub_2,ds.Dates,to,'EdgeColor',[0.000 0.447 0.741],'FaceColor','none');
+    title(sub_2,[name ' To Others']);
+
+    sub_3 = subplot(2,2,[2 4]);
+    plot(sub_3,ds.Dates,index,'Color',[0.000 0.447 0.741]);
+    set(sub_3,'XGrid','on','YGrid','on');
+    title(sub_3,name);
+
+    axes_list = [sub_1 sub_2 sub_3];
+    set(axes_list,'XLim',[ds.Dates(1) ds.Dates(end)],'XTickLabelRotation',45);
+    set(axes_list,'YLim',[0 1],'YTick',0:0.2:1,'YTickLabels',arrayfun(@(x)sprintf('%.f%%',x),(0:0.2:1) .* 100,'UniformOutput',false));
+
+    default_dates = unique(ds.DefaultDates(~isnat(ds.DefaultDates)));
+
+    for i = 1:numel(default_dates)
+        xline(sub_1,default_dates(i),'Color',[1.000 0.400 0.400]);
+        xline(sub_2,default_dates(i),'Color',[1.000 0.400 0.400]);
+    end
+
+    date_ticks(axes_list,ds.MonthlyTicks);
+
+    figure_title(f,[target ' Cross-Quantilogram Indices (Q=' num2str(ds.Quantile) ', W=' num2str(ds.WindowLength) ', LAGS=' num2str(ds.Lags) ')']);
+
+    maximize_figure(f);
+
+end
+
+function shares = contribution_shares(values,index,smoothing_window)
+
+    shares = smooth_data(values,smoothing_window);
+    totals = sum(shares,2,'omitnan');
+    valid = isfinite(index) & totals > 0;
+    shares = shares ./ totals;
+    shares(isnan(shares) & valid) = 0;
+    shares(~valid,:) = NaN;
 
 end
 

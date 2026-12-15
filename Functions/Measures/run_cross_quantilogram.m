@@ -23,7 +23,20 @@ function [result,stopped] = run_cross_quantilogram(dataset,configuration,pool)
 
     result = [];
     [bar,cleanup_bar] = open_family_progress(execution.ShowProgress,'Calculating cross-quantilogram measures...'); %#ok<ASGLU>
-    [task_results,stopped] = execute_family_tasks(@compute_task,task_arguments,execution.Mode,pool,bar,[0 1]);
+    [task_results,stopped] = execute_family_tasks(@compute_task,task_arguments,execution.Mode,pool,bar,[0 0.5]);
+
+    if (stopped)
+        return;
+    end
+
+    stopped = update_family_progress(bar,0.5,'Calculating cross-quantilogram indices...');
+
+    if (stopped)
+        return;
+    end
+
+    index_arguments = prepare_index_tasks(dataset,settings,ds);
+    [index_results,stopped] = execute_family_tasks(@compute_index_task,index_arguments,execution.Mode,pool,bar,[0.5 1]);
 
     if (stopped)
         return;
@@ -35,7 +48,7 @@ function [result,stopped] = run_cross_quantilogram(dataset,configuration,pool)
         return;
     end
 
-    assembled = finalize(ds,task_results);
+    assembled = finalize(ds,task_results,index_results,settings.WindowLength);
     stopped = update_family_progress(bar);
 
     if (stopped)
@@ -67,8 +80,10 @@ function [ds,task_arguments] = prepare_execution(dataset,settings,execution)
     sample_lengths(present) = offsets(present) - 1;
 
     ds = struct();
+    ds.T = t;
     ds.N = n;
     ds.Lags = lags;
+    ds.SampleLengths = sample_lengths;
     ds.PI = isfield(dataset,'StateVariables');
     ds.ObservationIndices = cell(n,1);
     task_arguments = cell(n,1);
@@ -89,7 +104,39 @@ function [ds,task_arguments] = prepare_execution(dataset,settings,execution)
 
 end
 
+function task_arguments = prepare_index_tasks(dataset,settings,ds)
+
+    w = settings.WindowLength;
+    task_arguments = cell(ds.T - w + 1,1);
+
+    for j = w:ds.T
+        indices = (j-w+1):j;
+        active = find(ds.SampleLengths >= j);
+        r = dataset.Returns(indices,active);
+        sv = [];
+
+        if (ds.PI)
+            sv = dataset.StateVariables(indices,:);
+        end
+
+        task_arguments{j-w+1} = {r,sv,active,settings.Quantile,ds.Lags};
+    end
+
+end
+
 %% PROCESS
+
+function task = compute_index_task(r,sv,active,a,lags)
+
+    task = struct();
+    task.Active = active;
+    [task.CQI,task.CQIFrom,task.CQITo] = cross_quantilogram_index(r,a,lags);
+
+    if (~isempty(sv))
+        [task.PCQI,task.PCQIFrom,task.PCQITo] = cross_quantilogram_index(r,a,lags,sv);
+    end
+
+end
 
 function window_results = compute_task(idx,r,sv,a,lags,cim,cis,cip,seed,firm_index)
 
@@ -149,7 +196,7 @@ function window_results = compute_task(idx,r,sv,a,lags,cim,cis,cip,seed,firm_ind
 
 end
 
-function result = finalize(ds,results)
+function result = finalize(ds,results,index_results,w)
 
     result = struct();
     result.CQFullFrom = NaN(ds.Lags,ds.N,3);
@@ -168,6 +215,34 @@ function result = finalize(ds,results)
         if (ds.PI)
             result.CQPartialFrom(:,i,:) = task.CQPartial(:,1,:);
             result.CQPartialTo(:,i,:) = task.CQPartial(:,2,:);
+        end
+    end
+
+    result.CQI = NaN(ds.T,1);
+    result.CQIFrom = NaN(ds.T,ds.N);
+    result.CQITo = NaN(ds.T,ds.N);
+
+    if (ds.PI)
+        result.PCQI = NaN(ds.T,1);
+        result.PCQIFrom = NaN(ds.T,ds.N);
+        result.PCQITo = NaN(ds.T,ds.N);
+    end
+
+    for j = w:ds.T
+        task = index_results{j-w+1};
+
+        if (numel(task.Active) < 2)
+            continue;
+        end
+
+        result.CQI(j) = task.CQI;
+        result.CQIFrom(j,task.Active) = task.CQIFrom;
+        result.CQITo(j,task.Active) = task.CQITo;
+
+        if (ds.PI)
+            result.PCQI(j) = task.PCQI;
+            result.PCQIFrom(j,task.Active) = task.PCQIFrom;
+            result.PCQITo(j,task.Active) = task.PCQITo;
         end
     end
 

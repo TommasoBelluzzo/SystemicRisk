@@ -240,6 +240,7 @@ function configuration = validate_configuration(raw,ratio_array,analysis_array)
     }]);
 
     configuration.Measures.CrossQuantilogram = validate_configuration_section(raw.measures.cross_quantilogram,'measures.cross_quantilogram',[common; {
+        'window_length'          'WindowLength'         @(v,p)validate_number(v,p,21,252,true,true,true)
         'quantile'               'Quantile'             @(v,p)validate_number(v,p,0.01,0.10,true,true,false)
         'max_lag'                'MaxLag'               @(v,p)validate_number(v,p,10,60,true,true,true)
         'confidence_method'      'ConfidenceMethod'     @(v,p)validate_enum(v,p,["stationary_bootstrap","self_normalization"])
@@ -395,6 +396,12 @@ function validate_configuration_dependencies(configuration)
 
     if (a > (k / t) + eps())
         invalid_configuration_value('measures.component','1 - catfin_confidence_level must not exceed the rounded GPD tail observation fraction');
+    end
+
+    cross_quantilogram = measures.CrossQuantilogram;
+
+    if (cross_quantilogram.WindowLength - cross_quantilogram.MaxLag < 2)
+        invalid_configuration_value('measures.cross_quantilogram','window_length must exceed max_lag by at least two observations');
     end
 
     liquidity = measures.Liquidity;

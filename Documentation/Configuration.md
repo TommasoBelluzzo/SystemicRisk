@@ -164,6 +164,7 @@ The DCI threshold is the empirical quantile of simulated DCI values obtained by 
 
 | Name                     | Type      | Domain                                                                   | Description                                        |
 | ------------------------ | --------- | ------------------------------------------------------------------------ | -------------------------------------------------- |
+| `window_length`          | `integer` | Value in range `[21, 252]`.                                              | Trailing rolling window length for CQI and PCQI.   |
 | `quantile`               | `decimal` | Value in range `[0.01, 0.10]`.                                           | The lower-tail quantile.                           |
 | `max_lag`                | `integer` | Value in range `[10, 60]`.                                               | The maximum lag order.                             |
 | `confidence_method`      | `string`  | Either `stationary_bootstrap` or `self_normalization`.                   | The confidence-bound estimation method.            |
@@ -175,7 +176,10 @@ The DCI threshold is the empirical quantile of simulated DCI values obtained by 
 The fields `significance_level_sb` and `bootstrap_iterations` apply only when `confidence_method` is `stationary_bootstrap`.\
 The fields `significance_level_sn` and `min_subsample_fraction` apply only when `confidence_method` is `self_normalization`.
 
-Cross Quantilogram does not participate in comparative analysis.
+* The rolling window must fit the dataset and exceed `max_lag` by at least two observations.
+* CQI and its From/To indicators use point estimates across all ordered pairs of active firms and lags from `1` to `max_lag`. PCQI and its From/To indicators are computed only when state variables are available, using lagged state-variable quantile hits as controls. The confidence settings affect only the original lag-indexed firm-benchmark measures.
+* Indices are unavailable before the first complete window. Defaulted firms are excluded from their default date. Undefined link estimates propagate to affected directional means and the aggregate; they are not treated as zero. A zero aggregate has no relative contribution shares.
+* CQI and PCQI participate in comparative analysis; the cutoff must exclude structural warm-up and all retained indicators must be finite.
 
 ### 4.6. Cross-Sectional (`cross_sectional`)
 
@@ -290,7 +294,7 @@ At least one of `two_states`, `three_states` or `four_states` must be `true` whe
 | `predictive_power_folds`  | `integer` | Value in range `[2, 10]`.                | The number of `Predictive Power Score` cross-validation folds.     |
 | `price_discovery_metric`  | `string`  | Either `gonzalo_granger` or `hasbrouck`. | The price discovery metric.                                        |
 
-* Comparison runs automatically after all enabled families have been attempted and any requested family analyses performed, provided at least two eligible families completed successfully. Cross Quantilogram is excluded. Cancellation prevents further execution.
+* Comparison runs automatically after all enabled families have been attempted and any requested family analyses performed, provided at least two eligible families completed successfully. Cancellation prevents further execution.
 * Comparison consumes finalized, unsmoothed indicators. Its standardized time series, similarity matrices and applicable scores are saved in `comparison.mat`; plots are saved in `analysis` if requested.
 * Comparison is included in the manifest once eligible. A computation or analysis failure is recoverable and makes the execution partial.
 * Retained indicators must be finite. Constant indicators standardize to zero; undefined pairwise diagnostics have no wins. Crisis-based scoring requires both crisis and non-crisis observations in the retained sample.

@@ -34,7 +34,12 @@ This framework calculates, analyses and compares the following systemic risk mea
 * **CROSS-QUANTILOGRAM MEASURES**
   * `Full Cross-Quantilograms`
   * `Partial Cross-Quantilograms`
-  * *References*: [Han et al. (2016)](https://doi.org/10.1016/j.jeconom.2016.03.001)
+  * `CQI (Cross-Quantilogram Index)`
+  * `CQI From & To`
+  * `PCQI (Partial Cross-Quantilogram Index)`
+  * `PCQI From & To`
+  * *References*: [Han et al. (2016)](https://doi.org/10.1016/j.jeconom.2016.03.001), [Baumöhl et al. (2022)](https://doi.org/10.1016/j.econmod.2022.105775), [Qian et al. (2022)](https://doi.org/10.1016/j.najef.2022.101645)
+  * CQI and PCQI are SystemicRisk adaptations of the cross-quantilogram network approach: positive point estimates are averaged across directed active-firm pairs and positive lags over trailing rolling windows, excluding self-links. PCQI conditions on the supplied lagged state-variable quantile hits. The directional indicators average incoming and outgoing links, respectively. These are not exact replications of the published network indices or statistically significant-link densities.
 * **CROSS-SECTIONAL MEASURES**
   * `Idiosyncratic Metrics: Beta, Value-at-Risk & Expected Shortfall`
   * `CAViaR (Conditional Autoregressive Value-at-Risk)` by [White et al. (2015)](https://doi.org/10.1016/j.jeconom.2015.02.004)

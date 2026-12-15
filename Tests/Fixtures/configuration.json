@@ -49,6 +49,7 @@
     },
     "cross_quantilogram": {
       "enabled": false,
+      "window_length": 252,
       "quantile": 0.05,
       "max_lag": 60,
       "confidence_method": "stationary_bootstrap",

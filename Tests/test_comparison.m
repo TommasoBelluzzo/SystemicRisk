@@ -29,7 +29,6 @@ function setupOnce(test_case)
     results.Component = struct('AbsorptionRatio',data(:,1),'CATFIN',data(:,2),'CorrelationSurprise',data(:,3),'TurbulenceIndex',data(:,4));
     results.CrossSectional = struct('AverageCAViaR',data(:,5),'AverageCoVaR',data(:,6), ...
         'AverageDeltaCoVaR',data(:,7),'AverageMES',data(:,8),'AverageSES',data(:,9),'AverageSRISK',data(:,10));
-    results.CrossQuantilogram = struct();
     results.Component = add_metadata(results.Component,struct('Family',"component",'ExecutionSerial',string(repmat('0',1,32)), ...
         'ExecutionDate',datetime(2020,1,1,'TimeZone','UTC'),'ResultDate',datetime(2020,1,1,'TimeZone','UTC')));
     results.Component.Family = "component";
@@ -103,6 +102,44 @@ function test_all_methods_and_unsmoothed_inputs(test_case)
 
 end
 
+function test_cross_quantilogram_indices(test_case)
+
+    dataset = test_case.TestData.ReferenceDataset;
+    configuration = test_case.TestData.CanonicalConfiguration;
+    results = rmfield(test_case.TestData.ReferenceResults,'CrossSectional');
+    configuration.Measures.CrossQuantilogram.Enabled = true;
+    configuration.Measures.CrossQuantilogram.WindowLength = configuration.Measures.Component.WindowLength;
+    configuration.Measures.CrossQuantilogram.MaxLag = 10;
+    configuration.Comparison.Cutoff = configuration.Measures.CrossQuantilogram.WindowLength;
+    configuration.Comparison.LogisticWeight = 0;
+    configuration.Comparison.PredictivePowerWeight = 0;
+    configuration.Comparison.PriceDiscoveryWeight = 0;
+    x = (1:numel(dataset.Dates)).';
+    values = [abs(sin(x / 7)) abs(cos(x / 11))];
+    values(1:configuration.Comparison.Cutoff-1,:) = NaN;
+    results.CrossQuantilogram = add_metadata(struct('CQI',values(:,1),'PCQI',values(:,2)),results.Component);
+    results.CrossQuantilogram.Family = "cross_quantilogram";
+
+    [result,stopped] = run_comparison(dataset,configuration,test_case.TestData.Pool,results);
+
+    assertFalse(test_case,stopped);
+    verifyEqual(test_case,result.MeasureLabels(end-1:end),["CQ-CQI","CQ-PCQI"]);
+    verifyEqual(test_case,result.MeasureFamilies(end-1:end),["cross_quantilogram","cross_quantilogram"]);
+    retained = values(configuration.Comparison.Cutoff:end,:);
+    expected = (retained - mean(retained,1)) ./ std(retained,0,1);
+    verifyEqual(test_case,result.StandardizedMeasures(:,end-1:end),expected,AbsTol=1e-12);
+
+    result = add_metadata(result,results.Component);
+    validate_comparison_result(result,dataset,configuration.Comparison,results);
+
+    configuration.Measures.CrossQuantilogram.WindowLength = 42;
+    verifyError(test_case,@()run_comparison(dataset,configuration,test_case.TestData.Pool,results),"SystemicRisk:InconsistentComparisonConfiguration");
+    configuration.Measures.CrossQuantilogram.WindowLength = configuration.Measures.Component.WindowLength;
+    configuration.Comparison.Cutoff = configuration.Comparison.Cutoff - 1;
+    verifyError(test_case,@()run_comparison(dataset,configuration,test_case.TestData.Pool,results),"SystemicRisk:InvalidComparisonData");
+
+end
+
 function test_indicator_mappings(test_case)
 
     % Explicit inputs to the comparison mapping contract; no family runner is replaced.
@@ -130,20 +167,23 @@ function test_indicator_mappings(test_case)
         'PortfolioD2C',x+27,'DIP',x+28,'SCCAJES',x+29),source);
     results.Default.Family = "default";
 
+    results.CrossQuantilogram = add_metadata(struct('CQI',x+30,'PCQI',x+31),source);
+    results.CrossQuantilogram.Family = "cross_quantilogram";
+
     [data,labels,families] = collect_comparison_data(results,dataset);
     reference = [source.AbsorptionRatio source.CATFIN source.CorrelationSurprise source.TurbulenceIndex ...
         results.CrossSectional.AverageCAViaR results.CrossSectional.AverageCoVaR results.CrossSectional.AverageDeltaCoVaR ...
         results.CrossSectional.AverageMES results.CrossSectional.AverageSES results.CrossSectional.AverageSRISK];
     expected_labels = ["CO-AR","CO-CATFIN","CO-CS","CO-TI","CN-DCI","CN-CIO","CN-CIOO","SP-SI", ...
-        "TD-ACHI","TD-ADR","TD-FRM","RS2-AP","RS4-AP","RS2-JP","RS4-JP", ...
+        "TD-ACHI","TD-ADR","TD-FRM","CQ-CQI","CQ-PCQI","RS2-AP","RS4-AP","RS2-JP","RS4-JP", ...
         "BD-MBSADF","BD-ABSADF","BD-DBSADF", ...
         "LI-HHLR","LI-ILLIQ","LI-ILLIQC","LI-RIS","LI-TR","LI-VR", ...
         "CS-CAViaR","CS-CoVaR","CS-DCoVaR","CS-MES","CS-SES","CS-SRISK", ...
         "CE-JPoD","CE-FSI","CE-PCE","DE-AD2D","DE-AD2C","DE-PD2D","DE-PD2C","DE-DIP","DE-SCCAJES"];
     expected_families = [repmat("component",1,4),repmat("connectedness",1,3),"spillover", ...
-        repmat("tail_dependence",1,3),repmat("regime_switching",1,4),repmat("bubbles_detection",1,3), ...
+        repmat("tail_dependence",1,3),repmat("cross_quantilogram",1,2),repmat("regime_switching",1,4),repmat("bubbles_detection",1,3), ...
         repmat("liquidity",1,6),repmat("cross_sectional",1,6),repmat("cross_entropy",1,3),repmat("default",1,6)];
-    expected = [reference(:,1:4) x+(1:20) reference(:,5:10) x+(21:29)];
+    expected = [reference(:,1:4) x+(1:7) x+(30:31) x+(8:20) reference(:,5:10) x+(21:29)];
 
     verifyEqual(test_case,labels,expected_labels);
     verifyEqual(test_case,families,expected_families);
@@ -151,9 +191,10 @@ function test_indicator_mappings(test_case)
 
     dataset = rmfield(dataset,'Groups');
     results.Liquidity = rmfield(results.Liquidity,'AverageILLIQC');
+    results.CrossQuantilogram = rmfield(results.CrossQuantilogram,'PCQI');
 
     [data,labels,families] = collect_comparison_data(results,dataset);
-    keep = ~ismember(expected_labels,["CN-CIOO","LI-ILLIQC"]);
+    keep = ~ismember(expected_labels,["CN-CIOO","LI-ILLIQC","CQ-PCQI"]);
 
     verifyEqual(test_case,labels,expected_labels(keep));
     verifyEqual(test_case,families,expected_families(keep));
